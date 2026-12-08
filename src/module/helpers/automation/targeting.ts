@@ -13,6 +13,7 @@ export function getTargets(): LancerActor[] {
 
 export async function checkForHit(tech: boolean, roll: Roll, target: LancerActor): Promise<boolean> {
   let sysData = (target as any).system as SystemTemplates.actor_universal;
+  // 0 means "no value" in Lancer data (see deployable import); Smart treats missing E-Defense as 8
   let def: number = tech ? sysData.edef || 8 : sysData.evasion || 5;
   return (roll.total ?? 0) >= def;
 }

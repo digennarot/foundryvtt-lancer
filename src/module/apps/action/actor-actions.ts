@@ -44,8 +44,31 @@ export const _defaultActionData = (target: LancerActor) => {
     full: true,
     quick: true,
     reaction: true,
+    free: true,
+    used_actions: [] as string[],
   } as ActionTrackingData;
 };
+
+/**
+ * Core rules: no action twice per turn, except as a free action, a reaction or via Overcharge.
+ * Records `key` as used this turn; asks before allowing a repeat. Only enforced in combat,
+ * where the start-of-turn refresh clears the record.
+ * @returns false if the user cancels the repeat
+ */
+export async function confirmActionRepeat(actor: LancerActor, key: string, label: string): Promise<boolean> {
+  if (!actor.inCombat || (!actor.is_mech() && !actor.is_npc())) return true;
+  const used = actor.system.action_tracker.used_actions ?? [];
+  if (used.includes(key)) {
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("lancer.actionTracker.repeat-title") },
+      content: `<p>${game.i18n.format("lancer.actionTracker.repeat-body", { action: label })}</p>`,
+      rejectClose: false,
+    });
+    return confirmed === true;
+  }
+  await actor.update({ "system.action_tracker.used_actions": [...used, key] });
+  return true;
+}
 export const _endTurnActionData = () => {
   return {
     protocol: false,

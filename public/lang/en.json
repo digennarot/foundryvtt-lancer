@@ -438,7 +438,10 @@
       "token_size": "Manage Token Sizes",
       "token_size-desc": "Automatically force tokens sizes to match the associated actor's size stat."
     },
+    "pilotBudget": "{name} is over budget for their License Level: {over}.",
     "actionTracker": {
+      "repeat-title": "Action Already Used",
+      "repeat-body": "{action} was already used this turn. An action can only be repeated as a free action, as a reaction or through Overcharge. Use it anyway?",
       "menu-name": "Action Tracker",
       "menu-label": "Action Tracker Settings",
       "menu-hint": "Configure options related to action tracker HUD and automations.",

@@ -30,6 +30,10 @@ export async function renderTemplateStep(actor: LancerActor, template: string, t
   if (templateData.self_heat_result) {
     aggregate.push(templateData.self_heat_result.roll);
   }
+  // Consumed resources are stored on the card so its "Undo consumption" button can restore them
+  if (templateData.consume_undo?.length) {
+    flags = { ...flags, consumeUndo: templateData.consume_undo };
+  }
   return createChatMessageStep(actor, html, aggregate, flags);
 }
 

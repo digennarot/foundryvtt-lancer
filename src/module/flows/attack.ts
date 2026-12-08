@@ -308,8 +308,9 @@ export async function initAttackData(
 
 export async function checkWeaponLoaded(state: FlowState<LancerFlowState.WeaponRollData>): Promise<boolean> {
   // If this automation option is not enabled, skip the check.
-  const { limited_loading, attacks } = game.settings.get(game.system.id, LANCER.setting_automation);
-  if (!limited_loading && attacks) return true;
+  // Loading is only enforced when limited/loading automation is on, matching updateItemAfterAction's gate
+  const { limited_loading } = game.settings.get(game.system.id, LANCER.setting_automation);
+  if (!limited_loading) return true;
   if (!state.item || (!state.item.is_mech_weapon() && !state.item.is_pilot_weapon() && !state.item.is_npc_feature())) {
     return false;
   }
@@ -447,6 +448,10 @@ export async function rollAttacks(
         attack_roll.dice.forEach(d => ((d.options as { rollOrder?: number }).rollOrder = 1)); // Dice So Nice
         const attack_tt = await attack_roll.getTooltip();
         // Lock On is consumed by the createChatMessage hook below, once the card exists
+        // That hook runs only on the active GM's client, so without one the Lock On stays
+        if (targetingData.usedLockOn && !game.users?.activeGM) {
+          ui.notifications?.warn(`No GM is connected: Lock On on ${target.name} will not be consumed.`);
+        }
 
         return {
           attack: { roll: attack_roll, tt: attack_tt },

@@ -316,10 +316,10 @@ export async function checkStructureMultipleOnes(
   if (one_count > 1) {
     if (isMonstrosity) {
       state.data.title = monstrosityTableTitles[0];
-      state.data.desc = monstrosityTableDescriptions(roll.total ?? 1, 1);
+      state.data.desc = monstrosityTableDescriptions(0, 0);
     } else {
       state.data.title = structTableTitles[0];
-      state.data.desc = structTableDescriptions(roll.total ?? 1, 1);
+      state.data.desc = structTableDescriptions(0, 0);
     }
     state.data.title = game.i18n.localize(state.data.title);
     state.data.desc = game.i18n.localize(state.data.desc);

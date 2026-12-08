@@ -56,6 +56,9 @@ const deleteIdCacheCleanup = foundry.utils.debounce(() => deleteIdCache.clear(),
 /**
  * Extend the Actor class for Lancer Actors.
  */
+/** HP and heat as they were before an update, stashed in its options for the threshold prompts. */
+type PreUpdateHpHeat = { hp: number; heat: number; heatMax: number };
+
 export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends Actor<SubType> {
   // Helps us manage our ephemeral effects, as well as providing miscellaneous utility functions for effect management
   effectHelper!: EffectHelper; // = new EffectHelper(this);
@@ -505,6 +508,22 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
     });
   }
 
+  /** Posts a chat prompt when this update took HP to 0 or Heat over the cap (Structure / Overheat). */
+  private promptThresholdRolls(prev: PreUpdateHpHeat | undefined) {
+    if (!prev || !(this.is_mech() || this.is_npc())) return;
+    const post = (kind: "structure" | "overheat", text: string, label: string) =>
+      ChatMessage.create({
+        content: `<div class="lancer-trigger-prompt"><p>${text}</p><button type="button" class="lancer-button lancer-trigger-flow" data-kind="${kind}" data-uuid="${this.uuid}">${label}</button></div>`,
+        speaker: { actor: this.id },
+      });
+    if (prev.hp > 0 && this.system.hp.value <= 0) {
+      void post("structure", "HP a 0: serve un tiro Structure.", "Tira Structure");
+    }
+    if (this.system.heat.max > 0 && prev.heat <= prev.heatMax && this.system.heat.value > this.system.heat.max) {
+      void post("overheat", "Heat sopra il Heat Cap: serve un tiro Overheat.", "Tira Overheat");
+    }
+  }
+
   /** @override
    * When an update is queued, trigger scrolling text on attached tokens
    */
@@ -512,6 +531,12 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
     const allowed = await super._preUpdate(data, options, user);
     if (allowed === false) return false;
     this.statChangeScrollingText(data);
+    // Pre-update HP/heat, so the updateActor hook can see when a threshold was crossed (Structure / Overheat)
+    if (this.is_mech() || this.is_npc()) {
+      Object.assign(options, {
+        lancerPrev: { hp: this.system.hp.value, heat: this.system.heat.value, heatMax: this.system.heat.max },
+      });
+    }
   }
 
   /** @override
@@ -533,6 +558,8 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
     if (!cause_updates) {
       return;
     }
+
+    this.promptThresholdRolls((options as { lancerPrev?: PreUpdateHpHeat }).lancerPrev);
 
     // Any update could change our innate effects which would then need to be passed down
     this.effectHelper.propagateEffects(changing_active_mech);

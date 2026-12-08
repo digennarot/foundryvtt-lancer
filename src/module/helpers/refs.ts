@@ -504,3 +504,26 @@ export function handleRefSlotDropping(
     }
   });
 }
+
+/**
+ * Click-to-tick for stat cards (HP, Heat, Structure, Stress): left click +1, right click -1.
+ * Clamped to 0 and to the max, except heat, which may go over the cap to trigger Overheat.
+ */
+export function handleStatTicks(root: HTMLElement, doc: LancerActor | LancerItem) {
+  root.querySelectorAll<HTMLElement>(".stat-tick").forEach(icon => {
+    const tick = (delta: number) => (ev: Event) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const path = icon.dataset.path!;
+      const maxPath = icon.dataset.maxPath!;
+      const current = foundry.utils.getProperty(doc, path) as number;
+      const max = foundry.utils.getProperty(doc, maxPath) as number;
+      let next = current + delta;
+      if (path !== "system.heat.value") next = Math.min(next, max);
+      next = Math.max(next, 0);
+      if (next !== current) doc.update({ [path]: next });
+    };
+    icon.addEventListener("click", tick(1));
+    icon.addEventListener("contextmenu", tick(-1));
+  });
+}

@@ -1,6 +1,7 @@
 import type { LancerActionManager } from "./module/apps/action/action-manager";
 import type { AttackFlag } from "./module/flows/attack";
 import type { DamageFlag } from "./module/flows/damage";
+import type { ConsumeUndo } from "./module/flows/interfaces";
 import type { IContentPackManifest } from "./module/util/unpacking/packed-types";
 import type { DeployableModel } from "./module/models/actors/deployable";
 import type { MechModel } from "./module/models/actors/mech";
@@ -124,6 +125,7 @@ declare module "fvtt-types/configuration" {
       lancer: {
         attackData?: AttackFlag;
         damageData?: DamageFlag;
+        consumeUndo?: ConsumeUndo[];
       };
     };
   }

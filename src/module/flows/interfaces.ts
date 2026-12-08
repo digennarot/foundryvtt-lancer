@@ -10,6 +10,12 @@ import { DamageHudData } from "../apps/damage";
 // -------- Flow state data types -------------------------------------
 // Each flow uses one of these data types to track its state.
 
+/** Values a flow overwrote when it consumed a resource, so the chat card can restore them. */
+export interface ConsumeUndo {
+  uuid: string;
+  changes: Record<string, unknown>;
+}
+
 export namespace LancerFlowState {
   // Shared by all rolls
   interface BaseRollData {
@@ -107,6 +113,7 @@ export namespace LancerFlowState {
   // Configuration passed to initiate an attack roll
   export interface AttackRollData extends Omit<BaseRollData, "type"> {
     type: "attack";
+    consume_undo?: ConsumeUndo[];
     grit: number;
     flat_bonus: number;
     acc_diff?: AccDiffHudData;
@@ -190,6 +197,7 @@ export namespace LancerFlowState {
   // Configuration passed to initiate the use of an action
   export interface ActionUseData extends Omit<BaseRollData, "type"> {
     type: "action";
+    consume_undo?: ConsumeUndo[];
     acc: number;
     action_path: string;
     action: ActionData | null;
@@ -270,6 +278,7 @@ export namespace LancerFlowState {
 
   export interface SystemUseData {
     title: string;
+    consume_undo?: ConsumeUndo[];
     type: SystemType.System | SystemType.Mod | NpcFeatureType | null;
     effect: string;
     cost?: number;
@@ -324,6 +333,7 @@ export namespace LancerFlowState {
   export interface OverchargeRollData extends Omit<BaseRollData, "type"> {
     type: "overcharge";
     level: number;
+    consume_undo?: ConsumeUndo[];
   }
 
   export interface RechargeRollData extends Omit<BaseRollData, "type"> {

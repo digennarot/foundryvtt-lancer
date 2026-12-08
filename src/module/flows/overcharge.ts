@@ -6,8 +6,10 @@ import type { UUIDRef } from "../source-template";
 import { renderTemplateStep } from "./_render";
 import { Flow, type FlowState } from "./flow";
 import { LancerFlowState } from "./interfaces";
+import { confirmActionRepeat } from "../apps/action/actor-actions";
 
 export function registerOverchargeSteps(flowSteps: Map<string, any>) {
+  flowSteps.set("checkOverchargeOncePerTurn", checkOverchargeOncePerTurn);
   flowSteps.set("initOverchargeData", initOverchargeData);
   flowSteps.set("rollOvercharge", rollOvercharge);
   flowSteps.set("updateOverchargeActor", updateOverchargeActor);
@@ -15,7 +17,13 @@ export function registerOverchargeSteps(flowSteps: Map<string, any>) {
 }
 
 export class OverchargeFlow extends Flow<LancerFlowState.OverchargeRollData> {
-  static steps = ["initOverchargeData", "rollOvercharge", "updateOverchargeActor", "printOverchargeCard"];
+  static steps = [
+    "checkOverchargeOncePerTurn",
+    "initOverchargeData",
+    "rollOvercharge",
+    "updateOverchargeActor",
+    "printOverchargeCard",
+  ];
 
   constructor(uuid: UUIDRef | LancerItem | LancerActor, data?: Partial<LancerFlowState.OverchargeRollData>) {
     // Initialize data if not provided
@@ -28,6 +36,11 @@ export class OverchargeFlow extends Flow<LancerFlowState.OverchargeRollData> {
 
     super(uuid, initialData);
   }
+}
+
+// Core rules: Overcharge once per turn
+async function checkOverchargeOncePerTurn(state: FlowState<LancerFlowState.OverchargeRollData>): Promise<boolean> {
+  return confirmActionRepeat(state.actor, "overcharge", "Overcharge");
 }
 
 async function initOverchargeData(state: FlowState<LancerFlowState.OverchargeRollData>, options?: { title?: string }) {
@@ -59,15 +72,22 @@ async function updateOverchargeActor(state: FlowState<LancerFlowState.Overcharge
   if (!state.data) throw new Error(`Data not found for overcharge flow!`);
   if (!state.data.result) throw new Error(`Overcharge hasn't been rolled yet!`);
   // Assume we can always increment overcharge here...
-  await state.actor.update({
-    "system.overcharge": state.data.level,
-  });
+  const changes: Record<string, unknown> = { "system.overcharge": state.data.level };
   // Only increase heat if we haven't disabled it
   if (game.settings.get(game.system.id, LANCER.setting_automation).overcharge_heat) {
-    await state.actor.update({
-      "system.heat.value": state.actor.system.heat.value + state.data.result.roll.total!,
-    });
+    changes["system.heat.value"] = state.actor.system.heat.value + state.data.result.roll.total!;
   }
+  // One update, so overcharge and heat change together; the card keeps the old values for undo
+  state.data.consume_undo = [
+    {
+      uuid: state.actor.uuid!,
+      changes: {
+        "system.overcharge": state.actor.system.overcharge,
+        "system.heat.value": state.actor.system.heat.value,
+      },
+    },
+  ];
+  await state.actor.update(changes);
 }
 
 async function printOverchargeCard(

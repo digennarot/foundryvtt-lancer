@@ -35,6 +35,8 @@ export function template_action_tracking() {
       reaction: new fields.BooleanField(),
       free: new fields.BooleanField(),
       used_reactions: new fields.ArrayField(new fields.StringField({ nullable: false, initial: "" })), // lids
+      // Actions taken this turn ("<item uuid>.<action path>" or "overcharge"); core rules forbid repeats
+      used_actions: new fields.ArrayField(new fields.StringField({ nullable: false, initial: "" })),
     }),
   };
 }

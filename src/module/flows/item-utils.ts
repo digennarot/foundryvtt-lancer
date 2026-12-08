@@ -3,7 +3,7 @@ import { LANCER, friendly_entrytype_name } from "../config";
 import { EntryType, NpcFeatureType } from "../enums";
 import type { SourceData } from "../source-template";
 import { Flow, type FlowState, type Step } from "./flow";
-import { LancerFlowState } from "./interfaces";
+import { type ConsumeUndo, LancerFlowState } from "./interfaces";
 
 export function registerItemUtilSteps(flowSteps: Map<string, Step<any, any> | Flow<any>>) {
   flowSteps.set("checkItemDestroyed", checkItemDestroyed);
@@ -154,6 +154,12 @@ export async function applySelfHeat(
   if (game.settings.get(game.system.id, LANCER.setting_automation).attack_self_heat) {
     if (state.actor.is_mech() || state.actor.is_npc()) {
       // Overkill heat is applied by the damage flow
+      if (self_heat) {
+        state.data.consume_undo = [
+          ...(state.data.consume_undo ?? []),
+          { uuid: state.actor.uuid!, changes: { "system.heat.value": state.actor.system.heat.value } },
+        ];
+      }
       await state.actor.update({
         "system.heat.value": state.actor.system.heat.value + self_heat,
       });
@@ -173,8 +179,8 @@ export async function updateItemAfterAction(
   options?: {}
 ): Promise<boolean> {
   if (!state.data) throw new TypeError(`Flow state missing!`);
-  const { limited_loading, attacks } = game.settings.get(game.system.id, LANCER.setting_automation);
-  if (state.item && limited_loading && attacks) {
+  const { limited_loading } = game.settings.get(game.system.id, LANCER.setting_automation);
+  if (state.item && limited_loading) {
     let itemChanges: DeepPartial<SourceData.MechWeapon | SourceData.NpcFeature | SourceData.PilotWeapon> = {};
     if (state.item.isLoading()) itemChanges.loaded = false;
     if (state.item.isLimited()) {
@@ -186,7 +192,43 @@ export async function updateItemAfterAction(
       (itemChanges as DeepPartial<SourceData.Reserve>).used = true;
     }
     if (Object.keys(itemChanges).length === 0) return true;
+    // Remember what the consumption overwrites, so the chat card can undo it
+    const before = state.item.toObject().system as Record<string, any>;
+    const undo: Record<string, unknown> = {};
+    for (const key of Object.keys(itemChanges)) {
+      if (key === "uses") undo["system.uses.value"] = before.uses.value;
+      else undo[`system.${key}`] = before[key];
+    }
+    state.data.consume_undo = [...(state.data.consume_undo ?? []), { uuid: state.item.uuid!, changes: undo }];
     await state.item.update({ system: itemChanges });
   }
   return true;
+}
+
+/**
+ * Chat-card handler for "Undo consumption": restores the values a flow overwrote when it spent
+ * Limited uses, Loading, Charged, self-heat or Overcharge. Only documents the user owns are restored.
+ */
+export async function undoConsumption(event: JQuery.ClickEvent) {
+  const button = event.currentTarget as HTMLElement;
+  if (button.dataset.applied) return;
+  button.dataset.applied = "true";
+  const messageId = button.closest<HTMLElement>(".chat-message.message")?.dataset.messageId ?? "";
+  const message = game.messages?.get(messageId);
+  const undo = message?.getFlag(game.system.id, "consumeUndo") as ConsumeUndo[] | undefined;
+  if (!message || !undo) {
+    ui.notifications?.error("No consumption to undo on this message");
+    return;
+  }
+  for (const { uuid, changes } of undo) {
+    const doc = (await fromUuid(uuid)) as { isOwner: boolean; update(c: Record<string, unknown>): Promise<unknown> } | null;
+    if (!doc?.isOwner) {
+      ui.notifications?.error("You cannot undo consumption on a document you do not own");
+      continue;
+    }
+    await doc.update(changes);
+  }
+  button.remove();
+  // The flag is only cleared when the user may edit the message; the dataset guard covers the rest
+  if (message.canUserModify(game.user!, "update")) await message.unsetFlag(game.system.id, "consumeUndo");
 }

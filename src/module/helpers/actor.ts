@@ -54,7 +54,7 @@ export function stat_edit_card_max(
   return `
     <div class="stat-card card clipped">
       <div class="lancer-header lancer-primary ">
-        <i class="${icon} i--4 i--light header-icon"> </i>
+        <i class="${icon} i--4 i--light header-icon stat-tick" data-path="${data_path}" data-max-path="${max_path}" data-tooltip="Click: +1 · Right-click: -1"> </i>
         <span class="major">${localizedTitle}</span>
       </div>
       ${std_x_of_y(data_path, data_val, max_val, "lancer-stat")}

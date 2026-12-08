@@ -11,12 +11,29 @@ import { LancerFlowState } from "./interfaces";
 import { Flow, type FlowState, type Step } from "./flow";
 import type { UUIDRef } from "../source-template";
 import { TechAttackFlow } from "./tech";
+import { confirmActionRepeat } from "../apps/action/actor-actions";
 
 const lp = LANCER.log_prefix;
 
 export function registerActivationSteps(flowSteps: Map<string, Step<any, any> | Flow<any>>) {
   flowSteps.set("initActivationData", initActivationData);
+  flowSteps.set("checkActionRepeat", checkActionRepeat);
   flowSteps.set("printActionUseCard", printActionUseCard);
+}
+
+// Activations the once-per-turn rule does not cover: free actions, reactions (tracked separately), non-actions
+const REPEATABLE = new Set<string>([
+  ActivationType.Free,
+  ActivationType.Reaction,
+  ActivationType.Passive,
+  ActivationType.None,
+  ActivationType.Other,
+]);
+
+async function checkActionRepeat(state: FlowState<LancerFlowState.ActionUseData>): Promise<boolean> {
+  if (!state.data?.action || !state.item) return true;
+  if (REPEATABLE.has(state.data.action.activation)) return true;
+  return confirmActionRepeat(state.actor, `${state.item.uuid}.${state.data.action_path}`, state.data.title);
 }
 
 export class ActivationFlow extends Flow<LancerFlowState.ActionUseData> {
@@ -24,6 +41,7 @@ export class ActivationFlow extends Flow<LancerFlowState.ActionUseData> {
     // TODO: if a system or action is not provided, prompt the user to select one?
     // Or would it be better to have a separate UI for that before the flow starts?
     "initActivationData",
+    "checkActionRepeat",
     "checkItemDestroyed",
     "checkItemLimited",
     "checkItemCharged",

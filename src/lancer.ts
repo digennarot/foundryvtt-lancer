@@ -83,11 +83,13 @@ import { fulfillImportActor } from "./module/util/requests";
 import { dropStatusToCanvas } from "./module/canvas/drop-status";
 import { beginCascadeFlow } from "./module/flows/cascade";
 import { applyDamage, rollDamageCallback, undoDamage } from "./module/flows/damage";
+import { undoConsumption } from "./module/flows/item-utils";
 import { Flow } from "./module/flows/flow";
 import { onHotbarDrop } from "./module/flows/hotbar";
 import { beginItemChatFlow } from "./module/flows/item";
 import { registerFlows } from "./module/flows/register-flows";
 import { beginSecondaryStructureFlow, triggerStrussFlow } from "./module/flows/structure";
+import { pilotBudgetOverruns } from "./module/actor/pilot-budget";
 import { beginDismembermentDamageFlow } from "./module/flows/structure";
 import { fromLid, fromLidMany, fromLidSync } from "./module/helpers/from-lid";
 import { addEnrichers } from "./module/helpers/text-enrichers";
@@ -451,7 +453,41 @@ Hooks.on("updateToken", (_token, diff) => {
 Hooks.on("updateActor", (_actor, changes): void => {
   game.action_manager?.update();
   triggerStrussFlow(_actor, changes);
+  checkPilotBudget(_actor);
 });
+
+// Warn (never block) when a pilot spends past its License Level, to whoever has its sheet open.
+// Debounced so imports, which add items one at a time, only warn on the finished pilot.
+const warnPilotBudget = foundry.utils.debounce((actor: LancerActor) => {
+  if (!actor.is_pilot()) return;
+  const hase = actor.system.hull + actor.system.agi + actor.system.sys + actor.system.eng;
+  let skillRanks = 0,
+    talentRanks = 0,
+    licenseRanks = 0,
+    coreBonuses = 0;
+  for (const i of actor.items) {
+    if (i.is_skill()) skillRanks += i.system.curr_rank;
+    else if (i.is_talent()) talentRanks += i.system.curr_rank;
+    else if (i.is_license()) licenseRanks += i.system.curr_rank;
+    else if (i.is_core_bonus()) coreBonuses += 1;
+  }
+  const over = pilotBudgetOverruns({
+    level: actor.system.level ?? 0,
+    hase,
+    skillRanks,
+    talentRanks,
+    licenseRanks,
+    coreBonuses,
+  });
+  if (over.length)
+    ui.notifications?.warn(game.i18n.format("lancer.pilotBudget", { name: actor.name, over: over.join(", ") }));
+}, 1000);
+function checkPilotBudget(actor: LancerActor | null | undefined) {
+  if (actor?.is_pilot() && actor.sheet?.rendered) warnPilotBudget(actor);
+}
+Hooks.on("createItem", item => checkPilotBudget(item.parent as LancerActor | null));
+Hooks.on("updateItem", item => checkPilotBudget(item.parent as LancerActor | null));
+Hooks.on("deleteItem", item => checkPilotBudget(item.parent as LancerActor | null));
 Hooks.on("closeSettingsConfig", () => {
   game.action_manager?.updateConfig();
 });
@@ -495,6 +531,7 @@ Hooks.on("renderCombatTrackerConfig", extendCombatTrackerConfig);
 Hooks.on("preCreateScene", scene => {
   scene.updateSource({ tokenVision: false, fog: { mode: CONST.FOG_EXPLORATION_MODES.DISABLED } });
 });
+
 
 Hooks.on("renderChatMessageHTML", async (cm, el, data) => {
   // TODO: get rid of JQuery?
@@ -610,6 +647,22 @@ Hooks.on("renderChatMessageHTML", async (cm, el, data) => {
   html.find(".lancer-damage-apply").on("click", applyDamage);
 
   html.find(".lancer-damage-undo").on("click", undoDamage);
+
+  // Undo for resources consumed by the action (Limited uses, Loading, Charged, self-heat, overcharge)
+  if (cm.getFlag(game.system.id, "consumeUndo")) {
+    html.append(`<button type="button" class="lancer-button lancer-consume-undo"><i class="fas fa-undo"></i> Annulla consumo</button>`);
+    html.find(".lancer-consume-undo").on("click", undoConsumption);
+  }
+
+  html.find(".lancer-trigger-flow").on("click", async ev => {
+    const button = ev.currentTarget as HTMLElement;
+    const actor = await fromUuid(button.dataset.uuid ?? "");
+    if (!(actor instanceof LancerActor)) return ui.notifications?.error("Actor for this prompt not found");
+    if (!actor.isOwner) return ui.notifications?.error("You do not own this actor");
+    button.classList.add("disabled");
+    if (button.dataset.kind === "structure") actor.beginStructureFlow();
+    else actor.beginOverheatFlow();
+  });
 
   // Handle clickable refs in chat messages
   handleRefClickOpen(el);

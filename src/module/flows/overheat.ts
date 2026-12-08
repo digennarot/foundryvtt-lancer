@@ -5,6 +5,7 @@ import type { UUIDRef } from "../source-template";
 import { renderTemplateStep } from "./_render";
 import { Flow, type FlowState, type Step } from "./flow";
 import { LancerFlowState } from "./interfaces";
+import { overheatExposes } from "./overheat-rules";
 
 const lp = LANCER.log_prefix;
 
@@ -13,6 +14,7 @@ export function registerOverheatSteps(flowSteps: Map<string, Step<any, any> | Fl
   flowSteps.set("rollOverheatTable", rollOverheatTable);
   flowSteps.set("noStressRemaining", noStressRemaining);
   flowSteps.set("checkOverheatMultipleOnes", checkOverheatMultipleOnes);
+  flowSteps.set("applyOverheatExposed", applyOverheatExposed);
   flowSteps.set("overheatInsertEngCheckButton", overheatInsertEngCheckButton);
   flowSteps.set("printOverheatCard", printOverheatCard);
 }
@@ -26,6 +28,7 @@ export class OverheatFlow extends Flow<LancerFlowState.OverheatRollData> {
     "rollOverheatTable",
     "noStressRemaining",
     "checkOverheatMultipleOnes",
+    "applyOverheatExposed",
     "overheatInsertEngCheckButton",
     "structureInsertCascadeRollButton",
     "printOverheatCard",
@@ -220,6 +223,7 @@ export async function noStressRemaining(state: FlowState<LancerFlowState.Overhea
     state.data.title = overheatTableTitles[3];
     state.data.desc = overheatTableDescriptions(3, 1);
     state.data.result = undefined;
+    await actor.toggleStatusEffect("exposed", { active: true });
   } else {
     state.data.title = overheatTableTitles[0];
     state.data.desc = overheatTableDescriptions(0, 0);
@@ -257,9 +261,22 @@ export async function checkOverheatMultipleOnes(state: FlowState<LancerFlowState
   let one_count = (roll.terms as foundry.dice.terms.Die[])[0].results.filter(v => v.result === 1).length;
   if (one_count > 1) {
     state.data.title = overheatTableTitles[0];
-    state.data.desc = overheatTableDescriptions(roll.total ?? 1, 1);
+    state.data.desc = overheatTableDescriptions(0, 0);
   }
 
+  return true;
+}
+
+/**
+ * Apply Exposed for the overheat results that cause it; Stabilize (Cool) already removes it.
+ */
+export async function applyOverheatExposed(state: FlowState<LancerFlowState.OverheatRollData>): Promise<boolean> {
+  if (!state.data) throw new TypeError(`Overheat roll flow data missing!`);
+  const result = state.data.result?.roll.total;
+  const multipleOnes = state.data.title === overheatTableTitles[0];
+  if (overheatExposes(result, state.data.remStress, multipleOnes)) {
+    await state.actor.toggleStatusEffect("exposed", { active: true });
+  }
   return true;
 }
 

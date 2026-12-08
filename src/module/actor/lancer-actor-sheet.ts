@@ -27,6 +27,7 @@ import {
   handleRefClickOpen,
   handleRefDragging,
   handleRefSlotDropping,
+  handleStatTicks,
   handleUsesInteraction,
 } from "../helpers/refs";
 import { LancerItem } from "../item/lancer-item";
@@ -91,6 +92,9 @@ export class LancerActorSheet<T extends LancerActorType> extends foundry.appv1.s
 
     // Enable hex use triggers.
     handleUsesInteraction(root, this.actor);
+
+    // Click-to-tick on HP / Heat / Structure / Stress
+    handleStatTicks(root, this.actor);
 
     // Enable loading hex triggers.
     handleLoadedInteraction(root, this.actor);
