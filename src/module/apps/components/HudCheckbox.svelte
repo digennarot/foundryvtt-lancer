@@ -26,9 +26,9 @@
     {disabled}
     class={partial ? "partial" : ""}
     on:change={() => dispatch("change", value)}
-  />
-  {#if icon}<i class="{icon} i--2" />{/if}
-  <span style="text-wrap: nowrap;">{label}</span>
+  >
+  {#if icon}<i class="{icon} i--2"></i>{/if}
+  <span style="text-wrap: nowrap">{label}</span>
 </label>
 
 <style lang="scss">

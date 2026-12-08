@@ -218,7 +218,10 @@ export async function undoConsumption(event: JQuery.ClickEvent) {
     return;
   }
   for (const entry of undo) {
-    const doc = (await fromUuid(entry.uuid)) as { isOwner: boolean; update(c: Record<string, unknown>): Promise<unknown> } | null;
+    const doc = (await fromUuid(entry.uuid)) as {
+      isOwner: boolean;
+      update(c: Record<string, unknown>): Promise<unknown>;
+    } | null;
     if (!doc?.isOwner) {
       ui.notifications?.error("You cannot undo consumption on a document you do not own");
       continue;
