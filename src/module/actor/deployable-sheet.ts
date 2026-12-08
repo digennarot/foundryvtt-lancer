@@ -35,11 +35,7 @@ export class LancerDeployableSheet extends LancerActorSheet<EntryType.DEPLOYABLE
     );
   }
 
-  async onRootDrop(
-    drop: ResolvedDropData,
-    _event: JQuery.DropEvent<any, any, any, any>,
-    _dest: JQuery<HTMLElement>
-  ): Promise<void> {
+  async onRootDrop(drop: ResolvedDropData, _event: DragEvent, _dest: HTMLElement): Promise<void> {
     if (drop.type == "Actor" && drop.document != this.actor) {
       this.actor.update({ "system.owner": drop.document.uuid });
     }

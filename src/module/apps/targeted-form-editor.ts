@@ -48,16 +48,17 @@ export class TargetedEditForm<T> extends FormApplication {
   }
 
   // Enables summoning of this form
-  static handle(html: JQuery, selector: string, root_doc: LancerItem | LancerActor) {
-    html.find(selector).on("click", async evt => {
-      evt.stopPropagation();
-      const elt = evt.currentTarget;
-      const path = elt.dataset.path;
-      if (path) {
-        let dd = drilldownDocument(root_doc, path);
-        return this.edit(dd.sub_doc, dd.sub_path);
-      }
-    });
+  static handle(root: HTMLElement, selector: string, root_doc: LancerItem | LancerActor) {
+    root.querySelectorAll<HTMLElement>(selector).forEach(elt =>
+      elt.addEventListener("click", async evt => {
+        evt.stopPropagation();
+        const path = elt.dataset.path;
+        if (path) {
+          let dd = drilldownDocument(root_doc, path);
+          return this.edit(dd.sub_doc, dd.sub_path);
+        }
+      })
+    );
   }
 
   /* -------------------------------------------- */

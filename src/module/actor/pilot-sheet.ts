@@ -207,7 +207,7 @@ export class LancerPilotSheet extends LancerActorSheet<EntryType.PILOT> {
     return false;
   }
 
-  async onRootDrop(base_drop: ResolvedDropData, event: JQuery.DropEvent, _dest: JQuery<HTMLElement>): Promise<void> {
+  async onRootDrop(base_drop: ResolvedDropData, event: DragEvent, _dest: HTMLElement): Promise<void> {
     if (!this.actor.is_pilot()) return; // Just for types really
     let pilot = this.actor as LancerPILOT;
     let loadout = pilot.system.loadout;

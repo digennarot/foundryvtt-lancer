@@ -2,27 +2,20 @@ import { EntryType } from "../enums";
 import { handleDocDropping } from "../helpers/dragdrop";
 import { handleContextMenus } from "../helpers/item";
 import { get_pack_id } from "../util/doc";
-import { LancerItemSheet } from "./item-sheet";
+import { LancerItemSheetV2 } from "./item-sheet";
 import { LancerItem } from "./lancer-item";
 
 /**
  * Extend the generic Lancer item sheet
- * @extends {LancerItemSheet}
+ * @extends {LancerItemSheetV2}
  */
-export class LancerLicenseSheet extends LancerItemSheet<EntryType.LICENSE> {
-  /**
-   * @override
-   * Extend and override the default options used by the generic Lancer item sheet
-   */
-  static get defaultOptions(): ItemSheet.Options {
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      width: 700,
-      height: 750,
-    });
-  }
+export class LancerLicenseSheet extends LancerItemSheetV2<EntryType.LICENSE> {
+  static DEFAULT_OPTIONS = {
+    position: { width: 700, height: 750 },
+  };
 
-  async getData() {
-    let data = await super.getData();
+  async _prepareContext(options: any) {
+    let data = await super._prepareContext(options);
 
     // Build an unlocks array
     let unlocks: LancerItem[][] = [[]];
@@ -67,21 +60,16 @@ export class LancerLicenseSheet extends LancerItemSheet<EntryType.LICENSE> {
   /**
    * @override
    */
-  _activateContextListeners(html: JQuery) {
+  _activateContextListeners(root: HTMLElement) {
     // Enable custom context menu triggers with only the "view" option.
-    handleContextMenus(html, this.item, true);
+    handleContextMenus(root, this.item, true);
   }
 
-  /**
-   * @override
-   * Activate event listeners using the prepared sheet HTML
-   * @param html - The prepared HTML object ready to be rendered into the DOM
-   */
-  activateListeners(html: JQuery) {
-    super.activateListeners(html);
+  async _onRender(context: any, options: any) {
+    await super._onRender(context, options);
 
     // If an item is dropped on it, set its license & manufacturer to match the license
-    handleDocDropping(html, (doc, dest, evt) => {
+    handleDocDropping([this.element.querySelector<HTMLElement>(".window-content")!], (doc, dest, evt) => {
       if (doc.type == "Item") {
         doc.document.update({
           system: {
@@ -91,10 +79,5 @@ export class LancerLicenseSheet extends LancerItemSheet<EntryType.LICENSE> {
         });
       }
     });
-
-    // Everything below here is only needed if the sheet is editable
-    if (!this.options.editable) return;
-
-    // TODO: Add refresh button
   }
 }

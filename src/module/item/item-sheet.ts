@@ -73,11 +73,11 @@ export class LancerItemSheet<T extends LancerItemType> extends foundry.appv1.she
    * @param data_getter      Reference to a function which can provide the sheet data
    * @param commit_func      Reference to a function which can commit/save data back to the document
    */
-  _activateContextListeners(html: JQuery) {
+  _activateContextListeners(root: HTMLElement) {
     // Enable custom context menu triggers. If the sheet is not editable, show only the "view" option.
-    handleContextMenus(html, this.item, !this.options.editable);
+    handleContextMenus(root, this.item, !this.options.editable);
     // Enable tag edit buttons
-    handleTagEditButtons(html, this.item);
+    handleTagEditButtons(root, this.item);
   }
 
   /**
@@ -87,54 +87,10 @@ export class LancerItemSheet<T extends LancerItemType> extends foundry.appv1.she
    */
   activateListeners(html: JQuery) {
     super.activateListeners(html);
-
-    // Enable collapse triggers.
-    initializeCollapses(html);
-    applyCollapseListeners(html);
-
-    let getfunc = () => this.getData();
-    let commitfunc = (_: any) => {
-      ui.notifications?.error("DEPRECATED");
-    };
-
-    // Make refs clickable
-    $(html).find(".ref.set.click-open").on("click", click_evt_open_ref);
-
-    // Enable ref dragging
-    handleRefDragging(html);
-
-    this._activateContextListeners(html);
-
-    // Everything below here is only needed if the sheet is editable
-    if (!this.options.editable) {
-      return;
-    }
-
-    // Make +/- buttons work
-    handleInputPlusMinusButtons(html, this.item);
-
-    // Make counter pips work
-    handleCounterInteraction(html, this.item);
-
-    // Enable hex use triggers.
-    handleUsesInteraction(html, this.item);
-
-    // Allow dragging items into lists
-    handleDocListDropping(html, this.item);
-    handleLIDListDropping(html, this.item);
-
-    // Allow set things by drop. Mostly we use this for manufacturer/license dragging
-    handleRefSlotDropping(html, this.item, null); // Don't restrict what can be dropped past type, and don't take ownership or whatever
-
-    // Enable our subform editors editors
-    BonusEditDialog.handle(html, ".editable.bonus", this.item);
-    ActionEditDialog.handle(html, ".action-editor", this.item);
-
-    // Enable popout editors
-    handlePopoutTextEditor(html, this.item);
-
-    // Enable general controls, so items can be deleted and such
-    handleGenControls(html, this.item);
+    // Helpers take a plain element; the inner HTML is already inside .window-content when this runs
+    const root = this.element[0].querySelector<HTMLElement>(".window-content")!;
+    this._activateContextListeners(root);
+    activateItemSheetListeners(root, this.item, !!this.options.editable);
   }
 
   /* -------------------------------------------- */
@@ -155,44 +111,132 @@ export class LancerItemSheet<T extends LancerItemType> extends foundry.appv1.she
    */
   async getData(): Promise<LancerItemSheetData<T>> {
     const data = super.getData() as LancerItemSheetData<T>; // Not fully populated yet!
-    data.system = this.item.system; // Set our alias
-    data.collapse = {};
+    return addItemSheetData(data, this.item);
+  }
+}
 
-    // Populate deployables depending on our context
-    data.deployables = {};
-    if (!this.item.pack && this.item.actor) {
-      // Use those owned in the world
-      data.deployables = lookupOwnedDeployables(this.item.actor);
-    } else {
-      // Use compendium. This is probably overkill but, who well
-      let deps =
-        (await game.packs.get(get_pack_id(EntryType.DEPLOYABLE))?.getDocuments({ type: EntryType.DEPLOYABLE })) ?? [];
-      for (let d of deps as LancerDEPLOYABLE[]) {
-        data.deployables[d.system.lid] = d;
-      }
+/** Listeners shared by the AppV1 and AppV2 item sheets. Context menus are wired separately by each sheet. */
+function activateItemSheetListeners(root: HTMLElement, item: LancerItem, editable: boolean) {
+  // Enable collapse triggers.
+  initializeCollapses(root);
+  applyCollapseListeners(root);
+
+  // Make refs clickable
+  root.querySelectorAll(".ref.set.click-open").forEach(el => el.addEventListener("click", click_evt_open_ref));
+
+  // Enable ref dragging
+  handleRefDragging(root);
+
+  // Everything below here is only needed if the sheet is editable
+  if (!editable) return;
+
+  // Make +/- buttons work
+  handleInputPlusMinusButtons(root, item);
+
+  // Make counter pips work
+  handleCounterInteraction(root, item);
+
+  // Enable hex use triggers.
+  handleUsesInteraction(root, item);
+
+  // Allow dragging items into lists
+  handleDocListDropping(root, item);
+  handleLIDListDropping(root, item);
+
+  // Allow set things by drop. Mostly we use this for manufacturer/license dragging
+  handleRefSlotDropping(root, item, null); // Don't restrict what can be dropped past type, and don't take ownership or whatever
+
+  // Enable our subform editors editors
+  BonusEditDialog.handle(root, ".editable.bonus", item);
+  ActionEditDialog.handle(root, ".action-editor", item);
+
+  // Enable popout editors
+  handlePopoutTextEditor(root, item);
+
+  // Enable general controls, so items can be deleted and such
+  handleGenControls(root, item);
+}
+
+/** Adds the Lancer-specific keys (system alias, deployables, license…) to a sheet's template data. */
+async function addItemSheetData<D extends Record<string, any>>(data: D, item: LancerItem): Promise<D & Record<string, any>> {
+  const out = data as any;
+  out.system = item.system; // Set our alias
+  out.collapse = {};
+
+  // Populate deployables depending on our context
+  out.deployables = {};
+  if (!item.pack && item.actor) {
+    // Use those owned in the world
+    out.deployables = lookupOwnedDeployables(item.actor);
+  } else {
+    // Use compendium. This is probably overkill but, who well
+    let deps =
+      (await game.packs.get(get_pack_id(EntryType.DEPLOYABLE))?.getDocuments({ type: EntryType.DEPLOYABLE })) ?? [];
+    for (let d of deps as LancerDEPLOYABLE[]) {
+      out.deployables[d.system.lid] = d;
     }
+  }
 
-    // Additionally we would like to find a matching license. Re-use ctx, try both a world and global reg, actor as well if it exists
-    data.license = null;
-    if (this.actor?.is_pilot() || this.actor?.is_mech()) {
-      data.license = await findLicenseFor(this.item, this.actor!);
-    } else {
-      data.license = await findLicenseFor(this.item);
+  // Additionally we would like to find a matching license. Re-use ctx, try both a world and global reg, actor as well if it exists
+  const actor = item.actor;
+  out.license = actor?.is_pilot() || actor?.is_mech() ? await findLicenseFor(item, actor) : await findLicenseFor(item);
+
+  if (item.is_organization()) {
+    out.org_types = OrgType;
+  }
+
+  if (item.is_status()) {
+    out.status_types = StatusConditionType;
+    if (!out.system.lid) {
+      out.system.lid = `status-${item.id}`;
     }
+  }
 
-    if (this.item.is_organization()) {
-      // console.log(OrgType);
-      data.org_types = OrgType;
-    }
+  console.log(`${lp} Rendering with following item ctx: `, out);
+  return out;
+}
 
-    if (this.item.is_status()) {
-      data.status_types = StatusConditionType;
-      if (!data.system.lid) {
-        data.system.lid = `status-${data.document.id}`;
-      }
-    }
+const { HandlebarsApplicationMixin } = foundry.applications.api;
 
-    console.log(`${lp} Rendering with following item ctx: `, data);
-    return data;
+/**
+ * AppV2 version of {@link LancerItemSheet}. Uses the same templates (one per item type) as a single part.
+ */
+export class LancerItemSheetV2<T extends LancerItemType> extends HandlebarsApplicationMixin(
+  foundry.applications.sheets.ItemSheetV2
+) {
+  static DEFAULT_OPTIONS: any = {
+    classes: ["lancer", "sheet", "item"],
+    position: { width: 700, height: 700 },
+    window: { resizable: true },
+    form: { submitOnChange: true },
+  };
+
+  // @ts-expect-error fvtt-types types the accessor as the core Item
+  declare item: LancerItem;
+
+  _configureRenderParts(_options: any) {
+    return {
+      sheet: { template: `systems/${game.system.id}/templates/item/${this.item.type}.hbs`, templates: [], scrollable: [""] },
+    };
+  }
+
+  async _prepareContext(options: any): Promise<any> {
+    const context: any = await super._prepareContext(options);
+    context.item = this.item;
+    context.data = this.item; // Some helpers read root.data.system
+    return addItemSheetData(context, this.item);
+  }
+
+  /** See {@link LancerItemSheet._activateContextListeners} */
+  _activateContextListeners(root: HTMLElement) {
+    handleContextMenus(root, this.item, !this.isEditable);
+    handleTagEditButtons(root, this.item);
+  }
+
+  async _onRender(context: any, options: any) {
+    await super._onRender(context, options);
+    const root = this.element.querySelector<HTMLElement>(".window-content")!;
+    this._activateContextListeners(root);
+    activateItemSheetListeners(root, this.item, this.isEditable);
   }
 }

@@ -108,7 +108,7 @@ export class LancerNPCSheet extends LancerActorSheet<EntryType.NPC> {
   }
 
   // Take ownership of appropriate items. Already filtered by can_drop_entry
-  async onRootDrop(base_drop: ResolvedDropData, event: JQuery.DropEvent, _dest: JQuery<HTMLElement>): Promise<void> {
+  async onRootDrop(base_drop: ResolvedDropData, event: DragEvent, _dest: HTMLElement): Promise<void> {
     // Type guard
     if (!this.actor.is_npc()) return;
 

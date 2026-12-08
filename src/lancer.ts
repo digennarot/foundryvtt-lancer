@@ -49,7 +49,12 @@ tippy.setDefaultProps({ theme: "lancer-small", arrow: false, delay: [400, 200] }
 // import { importCC } from "./module/actor/import";
 import { LancerCombat, LancerCombatant } from "./module/combat/lancer-combat";
 import { LancerCombatTracker } from "./module/combat/lancer-combat-tracker";
-import { LancerActiveEffect } from "./module/effects/lancer-active-effect";
+import {
+  AE_TYPE_APPEND_JSON,
+  AE_TYPE_SET_JSON,
+  LancerActiveEffect,
+  applyJsonChange,
+} from "./module/effects/lancer-active-effect";
 import { EntryType } from "./module/enums";
 import { targetsFromTemplate } from "./module/flows/_template";
 import { registerHandlebarsHelpers } from "./module/helpers";
@@ -125,6 +130,9 @@ Hooks.once("init", () => {
   console.log(`Initializing LANCER RPG System ${LANCER.ASCII}`);
 
   CONFIG.ActiveEffect.legacyTransferral = false;
+  for (const type of [AE_TYPE_SET_JSON, AE_TYPE_APPEND_JSON]) {
+    (CONFIG.ActiveEffect as any).changeTypes[type] = { label: `lancer.effect.${type}`, handler: applyJsonChange };
+  }
 
   // Add this schema for each document type.
   // game.documentTypes.Item.forEach(type => CONFIG.Item.dataModels[type] = MyItemModel);
@@ -525,8 +533,8 @@ Hooks.on("renderChatMessageHTML", async (cm, el, data) => {
   // TODO: get rid of JQuery?
   const html = $(el);
   // Reapply listeners.
-  initializeCollapses(html);
-  applyCollapseListeners(html);
+  initializeCollapses(el);
+  applyCollapseListeners(el);
 
   // Handle old macro buttons
   html.find(".chat-button").on("click", async ev => {
@@ -642,7 +650,7 @@ Hooks.on("renderChatMessageHTML", async (cm, el, data) => {
   html.find(".lancer-damage-undo").on("click", undoDamage);
 
   // Handle clickable refs in chat messages
-  handleRefClickOpen(html);
+  handleRefClickOpen(el);
 });
 
 Hooks.on("hotbarDrop", (_bar, data, slot) => {

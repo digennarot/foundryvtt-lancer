@@ -4,17 +4,18 @@ import { inc_if, resolveHelperDotpath } from "./commons";
 import { TagEditForm } from "../apps/tag-editor";
 import { LancerItem } from "../item/lancer-item";
 
-export function handleTagEditButtons(html: JQuery, doc: LancerItem) {
-  const elements = html.find(".tag-edit-button");
-  elements.on("click", ev => {
-    ev.stopPropagation();
-    const path = ev.currentTarget?.dataset.path;
-    if (!path) {
-      ui.notifications!.error("Tag edit button missing data-path attribute");
-      return;
-    }
-    TagEditForm.edit(doc, path);
-  });
+export function handleTagEditButtons(root: HTMLElement, doc: LancerItem) {
+  root.querySelectorAll<HTMLElement>(".tag-edit-button").forEach(elt =>
+    elt.addEventListener("click", ev => {
+      ev.stopPropagation();
+      const path = elt.dataset.path;
+      if (!path) {
+        ui.notifications!.error("Tag edit button missing data-path attribute");
+        return;
+      }
+      TagEditForm.edit(doc, path);
+    })
+  );
 }
 
 // A small tag display containing just the label and value

@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "foundryvtt-lancer",
-  "version": "3.1.3",
+  "version": "3.1.4",
   "description": "",
   "sideEffects": [
     "src/lancer.scss",
@@ -18,7 +18,7 @@
     "postinstall": "./scripts/symlink.mjs",
     "prepare": "husky install",
     "serve": "vite",
-    "version": "./scripts/version.mjs && git add src/system.json",
+    "version": "node scripts/version.mjs && git add src/system.json",
     "watch": "vite build --watch"
   },
   "author": "",

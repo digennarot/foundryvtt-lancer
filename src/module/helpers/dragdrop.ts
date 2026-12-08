@@ -9,20 +9,20 @@ import { safe_json_parse } from "./commons";
 // more raw api data:
 // https://developer.mozilla.org/en-US/docs/Web/API/Document/drag_event
 
-export type AnyDragoverEvent = JQuery.DragOverEvent | JQuery.DragEnterEvent | JQuery.DragLeaveEvent | JQuery.DropEvent;
-export type DropHandler = (doc: ResolvedDropData, dest: JQuery, evt: JQuery.DropEvent) => void;
-export type DropPredicate = (drop: ResolvedDropData, drag_dest: JQuery, dragover_event: AnyDragoverEvent) => boolean;
+export type AnyDragoverEvent = DragEvent;
+export type DropHandler = (doc: ResolvedDropData, dest: HTMLElement, evt: DragEvent) => void;
+export type DropPredicate = (drop: ResolvedDropData, drag_dest: HTMLElement, dragover_event: DragEvent) => boolean;
 export type HoverHandler = (
   mode: "enter" | "leave",
   doc: ResolvedDropData,
-  drag_dest: JQuery,
-  drag_event: JQuery.DragEnterEvent | JQuery.DragLeaveEvent
+  drag_dest: HTMLElement,
+  drag_event: DragEvent
 ) => void;
 
 /**
- * Enables dropability on the specified jquery items, using the global drag state as a lookup to allow synchronous doc handling
+ * Enables dropability on the specified elements, using the global drag state as a lookup to allow synchronous doc handling
  *
- * @param items Either an existing jquery object, or a string with which to $() make it
+ * @param items The elements to make droppable
  *
  * @param drop_handler: Callback provided with the data for the drag, the dest of the drag, as well as the dragover event.
  * It is called once, on a successful drop
@@ -36,53 +36,49 @@ export type HoverHandler = (
  * This can be used for fancier on-hover enter/exit visual behavior. It is only called if dropping is permitted on that item
  */
 export function handleDocDropping(
-  items: JQuery,
+  items: ArrayLike<HTMLElement>,
   drop_handler: DropHandler,
   allow_drop?: DropPredicate,
   hover_handler?: HoverHandler
 ) {
   // Bind these individually, so we don't have to rely so much on the drop target being preserved
-  items.each((_, _item) => {
-    let item = $(_item);
-
+  for (const item of Array.from(items)) {
     // To permit dropping, we must override the base dragover behavior.
-    item.on("dragover", event => {
+    item.addEventListener("dragover", event => {
       // Get/check data
-      if (!GlobalDragPreview) return true; // Blanket allow drops if we don't know whats dragging
+      if (!GlobalDragPreview) return; // Blanket allow drops if we don't know whats dragging
 
       // Check if we can drop
       let drop_permitted = !allow_drop || allow_drop(GlobalDragPreview, item, event);
 
-      // If permitted, override behavior to allow drops
+      // If permitted, override behavior to allow drops (what jQuery's `return false` did)
       if (drop_permitted) {
         event.preventDefault();
-        return false;
+        event.stopPropagation();
       }
     });
 
     // We also must signal this via the dragenter event
-    item.on("dragenter", event => {
+    item.addEventListener("dragenter", event => {
       // Check if we can drop
-      if (!GlobalDragPreview) return true; // Blanket allow drops if we don't know whats dragging
+      if (!GlobalDragPreview) return; // Blanket allow drops if we don't know whats dragging
       let drop_permitted = !allow_drop || allow_drop(GlobalDragPreview, item, event);
 
       if (drop_permitted) {
         // Override behavior to allow dropping here
         event.preventDefault();
+        event.stopPropagation();
 
         // While we're here, fire hover handler if drop is allowed
         if (hover_handler) {
           hover_handler("enter", GlobalDragPreview!, item, event);
         }
-        return false;
       }
-
-      return true; // I guess?
     });
 
     // Bind a leave event as well, but only if we are doing hover stuff
     if (hover_handler) {
-      item.on("dragleave", event => {
+      item.addEventListener("dragleave", event => {
         // Due to weirdness of drop spec, we must double check here even if dragenter said no
         let drop_permitted = GlobalDragPreview && (!allow_drop || allow_drop(GlobalDragPreview, item, event));
 
@@ -93,9 +89,9 @@ export function handleDocDropping(
     }
 
     // Finally and most importantly, dropping
-    item.on("drop", event => {
+    item.addEventListener("drop", event => {
       // Check dropability just to be safe - some event may have trickled down here somehow
-      if (!event.originalEvent?.dataTransfer?.getData("text/plain")) {
+      if (!event.dataTransfer?.getData("text/plain")) {
         return;
       }
 
@@ -112,48 +108,38 @@ export function handleDocDropping(
         // Unfortunately, if global drag preview isn't set then it is necessary for us to aggressively cancel events to prevent possible duplicate drop handling
         event.stopImmediatePropagation();
         event.preventDefault();
-        resolveNativeDrop(event.originalEvent.dataTransfer.getData("text/plain")).then(rdd => {
+        resolveNativeDrop(event.dataTransfer.getData("text/plain")).then(rdd => {
           if (rdd && (!allow_drop || allow_drop(rdd, item, event))) drop_handler(rdd, item, event);
         });
       }
     });
-  });
+  }
 }
 
 /**
- * Enables draggability on the specified jquery items/query.
- * The first argument is either an existing jquery object, or a string with which to $() make it
+ * Enables draggability on the specified elements, or on every element in the document matching a selector string.
  * The second argument is a callback that deduces the drag payload from the drag element. Also provides event, if that is eaasier
  * The third argument is an optional callback that facillitates toggling styling changes on the drag source
  */
-type DragDeriveDataFunc = (drag_source: JQuery, event: JQuery.DragStartEvent) => string;
-type DragStartEndFunc = (
-  mode: "start" | "stop",
-  drag_source: JQuery,
-  event: JQuery.DragStartEvent | JQuery.DragEndEvent
-) => void;
-// type AllowDragFunc = (drag_source: JQuery, event: JQuery.DragStartEvent | JQuery.DragEndEvent) => void;
+type DragDeriveDataFunc = (drag_source: HTMLElement, event: DragEvent) => string;
+type DragStartEndFunc = (mode: "start" | "stop", drag_source: HTMLElement, event: DragEvent) => void;
 export function handleDragging(
-  items: string | JQuery,
+  items: string | ArrayLike<HTMLElement>,
   data_transfer_func: DragDeriveDataFunc,
   start_stop_func?: DragStartEndFunc
-  // allow_drag_func?: AllowDragFunc
 ) {
-  // Force to jq
   if (typeof items == "string") {
-    items = $(items);
+    items = document.querySelectorAll<HTMLElement>(items);
   }
 
-  // Make draggable
-  items.prop("draggable", true);
-
   // Bind these individually, so we don't have to rely so much on the drop target being preserved
-  items.each((_, _item) => {
-    let item = $(_item);
-    item.on("dragstart", event => {
+  for (const item of Array.from(items)) {
+    // Make draggable
+    item.draggable = true;
+    item.addEventListener("dragstart", event => {
       // Set data using callback. Clear old data
-      event.originalEvent!.dataTransfer!.clearData();
-      event.originalEvent!.dataTransfer!.setData("text/plain", data_transfer_func(item, event));
+      event.dataTransfer!.clearData();
+      event.dataTransfer!.setData("text/plain", data_transfer_func(item, event));
 
       // We don't want weird double trouble on drags
       event.stopPropagation();
@@ -166,13 +152,13 @@ export function handleDragging(
     });
 
     // Handle drag ends
-    item.on("dragend", event => {
+    item.addEventListener("dragend", event => {
       // Call stop func if we have one
       if (start_stop_func) {
         start_stop_func("stop", item, event);
       }
     });
-  });
+  }
 }
 
 export type FoundryDropData = {
@@ -315,7 +301,7 @@ function dragging_class(for_type: EntryType): string {
 function setGlobalDrag(to: LancerActor | LancerItem | Macro | Journal | Scene | null) {
   // Clear if necessary
   if (GlobalDragPreview?.type == "Actor" || GlobalDragPreview?.type == "Item") {
-    $("body").removeClass(dragging_class(GlobalDragPreview.document.type as EntryType));
+    document.body.classList.remove(dragging_class(GlobalDragPreview.document.type as EntryType));
   }
 
   // Store the draggee
@@ -346,7 +332,7 @@ function setGlobalDrag(to: LancerActor | LancerItem | Macro | Journal | Scene | 
 
   // Add an appropriate class
   if (GlobalDragPreview?.type == "Actor" || GlobalDragPreview?.type == "Item") {
-    $("body").addClass(dragging_class(GlobalDragPreview.document.type as EntryType));
+    document.body.classList.add(dragging_class(GlobalDragPreview.document.type as EntryType));
   }
 }
 
@@ -367,13 +353,13 @@ export function applyGlobalDragListeners() {
         uuid = target.dataset.uuid!;
       } else if (target?.dataset?.documentId) {
         // Is a foundry sidebar or compendium drag
-        let sbt = $(target).parents(".sidebar-tab")[0];
+        let sbt = target.parentElement?.closest<HTMLElement>(".sidebar-tab");
         if (sbt?.dataset?.tab) {
           // Can deduce type based on the tab
           let tab = sbt.dataset.tab;
           uuid = `${tab.charAt(0).capitalize()}${tab.slice(1, tab.length - 1)}.${target.dataset.documentId}`;
         } else {
-          let cd = $(target).parents(".compendium.directory")[0];
+          let cd = target.parentElement?.closest<HTMLElement>(".compendium.directory");
           if (cd) {
             // Can deduce pack based on the directory
             let pack = cd.dataset.pack;

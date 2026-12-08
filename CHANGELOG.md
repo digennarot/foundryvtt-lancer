@@ -1,3 +1,18 @@
+# 3.1.4 (2026-12-08)
+
+## Foundry v14
+
+- The system now requires Foundry v14 (verified on 14.370).
+- Fix chat cards not being created in v14 (attacks, tech, checks, structure, overheat, damage).
+- Fix custom JSON active effects (weapon damage/range bonuses) not applying in v14.
+- Replace deprecated roll mode, `-=` update keys and `game.i18n.format` usages.
+- Migrate the dialogs to `DialogV2`.
+- Migrate the frame, license, NPC class/template and NPC feature sheets to ApplicationV2.
+
+## Bug Fixes
+
+- Deleting a frame mount now removes the selected mount instead of the first one.
+
 # 3.1.3 (2026-06-29)
 
 ## Bug Fixes

@@ -39,37 +39,23 @@ async function initializeStabilize(state: FlowState<LancerFlowState.StabilizeDat
 async function renderStabilizePrompt(state: FlowState<LancerFlowState.StabilizeData>): Promise<boolean> {
   if (!state.data) throw new TypeError(`Stabilize flow state data missing!`);
   const actor = state.actor;
-  let template = await renderTemplate(`systems/${game.system.id}/templates/window/promptStabilize.hbs`, {});
+  const content = await foundry.applications.handlebars.renderTemplate(
+    `systems/${game.system.id}/templates/window/promptStabilize.hbs`,
+    {}
+  );
 
-  let submit: boolean | null = null;
-
-  submit = await new Promise<boolean>((resolve, _reject) => {
-    new Dialog({
-      title: `STABILIZE - ${actor.name!}`,
-      content: template,
-      buttons: {
-        submit: {
-          icon: '<i class="fas fa-check"></i>',
-          label: "Submit",
-          callback: async dlg => {
-            // Typeguard the flow data again
-            if (!state.data) return;
-            state.data.option1 = <StabOptions1>$(dlg).find(".stabilize-options-1:checked").first().val();
-            state.data.option2 = <StabOptions2>$(dlg).find(".stabilize-options-2:checked").first().val();
-            resolve(true);
-          },
-        },
-        cancel: {
-          icon: '<i class="fas fa-times"></i>',
-          label: "Cancel",
-          callback: async () => resolve(false),
-        },
-      },
-      default: "submit",
-      close: () => resolve(false),
-    }).render(true);
+  const choice = await foundry.applications.api.DialogV2.input({
+    window: { title: `STABILIZE - ${actor.name!}` },
+    content,
+    ok: { label: "Submit" },
+    buttons: [{ action: "cancel", label: "Cancel", icon: "fa-solid fa-xmark", type: "button" }],
+    rejectClose: false,
   });
-  return submit ?? false;
+  // Resolves to the form data on Submit, "cancel" on Cancel, null if closed
+  if (!choice || typeof choice !== "object") return false;
+  state.data.option1 = choice["stabilize-options-1"] as StabOptions1;
+  state.data.option2 = choice["stabilize-options-2"] as StabOptions2;
+  return true;
 }
 
 async function applyStabilizeUpdates(state: FlowState<LancerFlowState.StabilizeData>): Promise<boolean> {

@@ -1,35 +1,22 @@
-import { LANCER } from "../config";
 import { EntryType } from "../enums";
-import type { LancerItemSheetData } from "../interfaces";
 import { fromLid } from "../helpers/from-lid";
-import { LancerItemSheet } from "./item-sheet";
-import type { LancerItem, LancerNPC_CLASS, LancerNPC_TEMPLATE } from "./lancer-item";
-const lp = LANCER.log_prefix;
+import { LancerItemSheetV2 } from "./item-sheet";
+import type { LancerNPC_CLASS, LancerNPC_TEMPLATE } from "./lancer-item";
 
 /**
  * Extend the generic Lancer item sheet
- * @extends {LancerItemSheet}
+ * @extends {LancerItemSheetV2}
  */
-export class LancerNPCClassSheet extends LancerItemSheet<EntryType.NPC_CLASS | EntryType.NPC_TEMPLATE> {
-  /**
-   * @override
-   * Extend and override the default options used by the generic Lancer item sheet
-   */
-  static get defaultOptions(): ItemSheet.Options {
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      width: 900,
-      height: 750,
-    });
-  }
+export class LancerNPCClassSheet extends LancerItemSheetV2<EntryType.NPC_CLASS | EntryType.NPC_TEMPLATE> {
+  static DEFAULT_OPTIONS = {
+    position: { width: 900, height: 750 },
+  };
 
-  base_feature_items!: (LancerItem & { type: EntryType.NPC_FEATURE })[];
-  optional_feature_items!: (LancerItem & { type: EntryType.NPC_FEATURE })[];
-
-  async getData(): Promise<LancerItemSheetData<EntryType.NPC_CLASS | EntryType.NPC_TEMPLATE>> {
-    let data = await super.getData();
+  async _prepareContext(options: any) {
+    const data = await super._prepareContext(options);
 
     // Want to resolve all of our lids
-    let item = this.item as LancerNPC_CLASS | LancerNPC_TEMPLATE;
+    const item = this.item as LancerNPC_CLASS | LancerNPC_TEMPLATE;
     (data as any).base_features = await Promise.all(Array.from(item.system.base_features).map(lid => fromLid(lid)));
     (data as any).optional_features = await Promise.all(
       Array.from(item.system.optional_features).map(lid => fromLid(lid))

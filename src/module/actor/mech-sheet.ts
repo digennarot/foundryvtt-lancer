@@ -65,7 +65,7 @@ export class LancerMechSheet extends LancerActorSheet<EntryType.MECH> {
     }
   }
 
-  async onRootDrop(base_drop: ResolvedDropData, event: JQuery.DropEvent, _dest: JQuery<HTMLElement>): Promise<void> {
+  async onRootDrop(base_drop: ResolvedDropData, event: DragEvent, _dest: HTMLElement): Promise<void> {
     // Take posession
     let [drop, is_new] = await this.quickOwnDrop(base_drop);
 

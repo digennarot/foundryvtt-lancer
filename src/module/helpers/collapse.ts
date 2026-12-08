@@ -94,8 +94,8 @@ export function collapseParam(
 /**
  * Generalized collapse activator
  */
-export function applyCollapseListeners(html: JQuery) {
-  html.find(".collapse-trigger").on("click", handleCollapse);
+export function applyCollapseListeners(root: HTMLElement) {
+  root.querySelectorAll(".collapse-trigger").forEach(el => el.addEventListener("click", handleCollapse));
 }
 
 const handleCollapse = (ev: Event) => {
@@ -116,10 +116,9 @@ const handleCollapse = (ev: Event) => {
   // console.debug(collapse);
 };
 
-export function initializeCollapses(html: JQuery) {
-  let collapse_sections = html.find(".collapse");
+export function initializeCollapses(root: HTMLElement) {
   // Init according to session store.
-  collapse_sections.each((_index, section) => {
+  root.querySelectorAll(".collapse").forEach(section => {
     let id = section.getAttribute("data-collapse-id");
     if (id) {
       let ssv = sessionStorage.getItem("lancer-collapse-" + id);

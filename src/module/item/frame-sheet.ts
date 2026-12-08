@@ -1,61 +1,37 @@
 import { EntryType } from "../enums";
 import { fromLidMany } from "../helpers/from-lid";
-import type { LancerItemSheetData } from "../interfaces";
-import { LancerItemSheet } from "./item-sheet";
+import { LancerItemSheetV2 } from "./item-sheet";
 
 /**
  * Extend the generic Lancer item sheet
- * @extends {LancerItemSheet}
+ * @extends {LancerItemSheetV2}
  */
-export class LancerFrameSheet extends LancerItemSheet<EntryType.FRAME> {
-  /**
-   * @override
-   * Extend and override the default options used by the generic Lancer item sheet
-   */
-  static get defaultOptions(): ItemSheet.Options {
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      width: 700,
-      height: 750,
-    });
-  }
+export class LancerFrameSheet extends LancerItemSheetV2<EntryType.FRAME> {
+  static DEFAULT_OPTIONS = {
+    position: { width: 700, height: 750 },
+  };
 
   // Handle the "delete" option of the mounts
-  async _onChangeMount(event: any) {
-    // Get the index
-    const elt = $(event.currentTarget);
-    const index = elt.prop("index");
-    const value = elt.prop("value");
-    if (value == "delete") {
-      // If delete, then circumvent normal update to delete the mount
-      event.stopPropagation();
-      let data = await this.getData();
-
-      // Splice it out
-      let mounts = [...data.system.mounts];
-      mounts.splice(index, 1);
-      this.item.update({
-        "system.mounts": mounts,
-      });
-    }
+  async _onChangeMount(event: Event) {
+    const elt = event.currentTarget as HTMLSelectElement;
+    if (elt.value !== "delete") return;
+    // If delete, then circumvent normal form submit to delete the mount
+    event.stopPropagation();
+    const mounts = [...(this.item.system as any).mounts];
+    mounts.splice(Number(elt.getAttribute("index")), 1);
+    this.item.update({ "system.mounts": mounts });
   }
 
-  /**
-   * @override
-   * Activate event listeners using the prepared sheet HTML
-   * @param html {JQuery}   The prepared HTML object ready to be rendered into the DOM
-   */
-  activateListeners(html: JQuery) {
-    super.activateListeners(html);
-
+  async _onRender(context: any, options: any) {
+    await super._onRender(context, options);
     // Everything below here is only needed if the sheet is editable
-    if (!this.options.editable) return;
-
+    if (!this.isEditable) return;
     // Watch for select delete on mount
-    html.find(".mount-selector").on("change", e => this._onChangeMount(e));
+    this.element.querySelectorAll(".mount-selector").forEach(el => el.addEventListener("change", e => this._onChangeMount(e)));
   }
 
-  async getData(): Promise<LancerItemSheetData<EntryType.FRAME>> {
-    let data = await super.getData();
+  async _prepareContext(options: any) {
+    const data = await super._prepareContext(options);
     (data as any).coreDeployables = await fromLidMany(data.system.core_system.deployables);
     return data;
   }

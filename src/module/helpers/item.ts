@@ -1393,31 +1393,37 @@ async function _updateCounterData(root_doc: LancerActor | LancerItem, path: stri
 }
 
 // Handles  +/- buttons around _an input_
-export function handleInputPlusMinusButtons(html: JQuery, root_doc: LancerActor | LancerItem) {
-  const mod_handler =
-    (delta: number) => async (evt: JQuery.ClickEvent<HTMLElement, undefined, HTMLElement, HTMLElement>) => {
-      evt.stopPropagation();
-      const elt = $(evt.currentTarget).siblings("input")[0] as HTMLInputElement;
-      const path = elt.name;
-      if (path) {
-        let dd = drilldownDocument(root_doc, path);
-        dd.sub_doc.update({ [dd.sub_path]: elt.valueAsNumber + delta });
-      }
-    };
+// First sibling of `el` (excluding itself) matching `selector`, like jQuery's `.siblings(selector)[0]`
+function firstSibling<T extends Element>(el: Element, selector: string): T | undefined {
+  return Array.from(el.parentElement?.children ?? []).find(c => c !== el && c.matches(selector)) as T | undefined;
+}
+
+// Binds `handler` to the click of every element under `root` matching `selector`
+function onClickAll(root: HTMLElement, selector: string, handler: (evt: MouseEvent, elt: HTMLElement) => unknown) {
+  root.querySelectorAll<HTMLElement>(selector).forEach(elt => elt.addEventListener("click", evt => handler(evt, elt)));
+}
+
+export function handleInputPlusMinusButtons(root: HTMLElement, root_doc: LancerActor | LancerItem) {
+  const mod_handler = (delta: number) => async (evt: MouseEvent, button: HTMLElement) => {
+    evt.stopPropagation();
+    const elt = firstSibling<HTMLInputElement>(button, "input")!;
+    const path = elt.name;
+    if (path) {
+      let dd = drilldownDocument(root_doc, path);
+      dd.sub_doc.update({ [dd.sub_path]: elt.valueAsNumber + delta });
+    }
+  };
 
   // Behavior is identical, just +1 or -1 depending on button
-  let decr = html.find('button[class*="clicker-minus-button"].input-update');
-  decr.on("click", mod_handler(-1));
-  let incr = html.find('button[class*="clicker-plus-button"].input-update');
-  incr.on("click", mod_handler(+1));
+  onClickAll(root, 'button[class*="clicker-minus-button"].input-update', mod_handler(-1));
+  onClickAll(root, 'button[class*="clicker-plus-button"].input-update', mod_handler(+1));
 }
 
 // Handles +/- buttons and hex clickables for _counters_
-export function handleCounterInteraction(html: JQuery, root_doc: LancerActor | LancerItem) {
+export function handleCounterInteraction(root: HTMLElement, root_doc: LancerActor | LancerItem) {
   // Make the hexes themselves clickable
-  html.find(".counter-hex").on("click", async evt => {
+  onClickAll(root, ".counter-hex", async (evt, elt) => {
     evt.stopPropagation();
-    const elt = evt.currentTarget;
     const path = elt.dataset.path;
     const available = elt.dataset.available === "true";
     if (path) {
@@ -1426,29 +1432,25 @@ export function handleCounterInteraction(html: JQuery, root_doc: LancerActor | L
   });
 
   // Make the +/- buttons clickable
-  const mod_handler =
-    (delta: number) => async (evt: JQuery.ClickEvent<HTMLElement, undefined, HTMLElement, HTMLElement>) => {
-      evt.stopPropagation();
-      const elt = $(evt.currentTarget).siblings(".counter-hex")[0];
-      const path = elt.dataset.path;
-      if (path) {
-        _updateCounterData(root_doc, path, delta);
-      }
-    };
+  const mod_handler = (delta: number) => async (evt: MouseEvent, button: HTMLElement) => {
+    evt.stopPropagation();
+    const elt = firstSibling<HTMLElement>(button, ".counter-hex")!;
+    const path = elt.dataset.path;
+    if (path) {
+      _updateCounterData(root_doc, path, delta);
+    }
+  };
 
   // Behavior is identical, just +1 or -1 depending on button
-  let decr = html.find('button[class*="clicker-minus-button"].hex');
-  decr.on("click", mod_handler(-1));
-  let incr = html.find('button[class*="clicker-plus-button"].hex');
-  incr.on("click", mod_handler(+1));
+  onClickAll(root, 'button[class*="clicker-minus-button"].hex', mod_handler(-1));
+  onClickAll(root, 'button[class*="clicker-plus-button"].hex', mod_handler(+1));
 }
 
-export function handlePowerUsesInteraction<T>(html: JQuery, doc: LancerActor | LancerItem) {
-  let elements = html.find(".power-uses-hex");
-  elements.on("click", async ev => {
+export function handlePowerUsesInteraction<T>(root: HTMLElement, doc: LancerActor | LancerItem) {
+  onClickAll(root, ".power-uses-hex", async (ev, elt) => {
     ev.stopPropagation();
 
-    const params = ev.currentTarget.dataset;
+    const params = elt.dataset;
     if (params.path) {
       const pathParts = params.path.split(".");
       const powerIndex = parseInt(pathParts[pathParts.length - 1]);
@@ -1477,10 +1479,10 @@ export function handlePowerUsesInteraction<T>(html: JQuery, doc: LancerActor | L
  * @param doc Document to be modified
  * @param view_only If edit options should be presented
  */
-export function handleContextMenus(html: JQuery, doc: LancerActor | LancerItem, view_only: boolean = false) {
-  _handleContextMenus(html, ".lancer-context-menu", "click", doc, view_only);
-  _handleContextMenus(html, ".weapon-profile-tab", "contextmenu", doc, view_only);
-  _handleContextMenus(html, ".tag-list-append > .editable-tag-instance.compact-tag", "contextmenu", doc, view_only);
+export function handleContextMenus(root: HTMLElement, doc: LancerActor | LancerItem, view_only: boolean = false) {
+  _handleContextMenus(root, ".lancer-context-menu", "click", doc, view_only);
+  _handleContextMenus(root, ".weapon-profile-tab", "contextmenu", doc, view_only);
+  _handleContextMenus(root, ".tag-list-append > .editable-tag-instance.compact-tag", "contextmenu", doc, view_only);
 }
 
 /** Handles context menus for
@@ -1499,22 +1501,22 @@ export function handleContextMenus(html: JQuery, doc: LancerActor | LancerItem, 
  * @param view_only If edit options should be presented
  */
 function _handleContextMenus(
-  html: JQuery,
+  root: HTMLElement,
   selector: string,
   event: string,
   doc: LancerActor | LancerItem,
   view_only: boolean
 ) {
   // Define some common utilities
-  const path = (html: JQuery) => (html[0].dataset.path || null) as string | null;
-  const dd = (html: JQuery) => (path(html) ? drilldownDocument(doc, path(html)!) : null);
+  const path = (html: HTMLElement) => (html.dataset.path || null) as string | null;
+  const dd = (html: HTMLElement) => (path(html) ? drilldownDocument(doc, path(html)!) : null);
 
   // Renders the sheet for the document referenced at data-path
-  let edit: ContextMenu.Entry<JQuery> = {
+  let edit: ContextMenu.Entry<HTMLElement> = {
     name: view_only ? "View" : "Edit",
     icon: view_only ? `<i class="fas fa-eye"></i>` : `<i class="fas fa-edit"></i>`,
     callback: html => {
-      const uuid = html.closest(".set")[0].dataset.uuid;
+      const uuid = html.closest<HTMLElement>(".set")!.dataset.uuid;
       let found_doc = (uuid ? fromUuidSync(uuid) : dd(html)?.terminus) as LancerActor | LancerItem | null;
       if (found_doc) {
         let sheet = found_doc.sheet;
@@ -1531,11 +1533,11 @@ function _handleContextMenus(
 
   // Special case for NPC class/template features. They only track the uuid
   // of the feature documents, so we need to handle them differently.
-  let editRefItem: ContextMenu.Entry<JQuery> = {
+  let editRefItem: ContextMenu.Entry<HTMLElement> = {
     name: view_only ? "View" : "Edit",
     icon: view_only ? `<i class="fas fa-eye"></i>` : `<i class="fas fa-edit"></i>`,
     callback: html => {
-      const uuid = html[0].dataset.uuid;
+      const uuid = html.dataset.uuid;
       if (!uuid) return;
       let found_doc = fromUuidSync(uuid) as LancerItem | null;
       if (found_doc) {
@@ -1550,7 +1552,7 @@ function _handleContextMenus(
     },
     // Normal edit is not visible, and this item has a uuid.
     condition: html => {
-      const uuid = html[0].dataset.uuid;
+      const uuid = html.dataset.uuid;
       // If a uuid is not provided, skip this option.
       if (!uuid) return false;
       const foundDoc = fromUuidSync(uuid) as LancerItem | null;
@@ -1559,12 +1561,12 @@ function _handleContextMenus(
   };
 
   // Renders the editor for the effect referenced at data-path
-  let editEffect: ContextMenu.Entry<JQuery> = {
+  let editEffect: ContextMenu.Entry<HTMLElement> = {
     name: view_only ? "View" : "Edit",
     icon: view_only ? `<i class="fas fa-eye"></i>` : `<i class="fas fa-edit"></i>`,
     callback: html => {
       let effects = [...doc.allApplicableEffects()];
-      let index = parseInt(html[0].dataset.activeEffectIndex ?? "-1");
+      let index = parseInt(html.dataset.activeEffectIndex ?? "-1");
       if (effects[index]) {
         let sheet = effects[index].sheet;
         // If the sheet is already rendered:
@@ -1575,15 +1577,15 @@ function _handleContextMenus(
         else sheet?.render(true);
       }
     },
-    condition: html => html[0].dataset.activeEffectIndex != undefined,
+    condition: html => html.dataset.activeEffectIndex != undefined,
   };
 
   // Toggle destroyed status, for items that support it
-  let repairItem: ContextMenu.Entry<JQuery> = {
+  let repairItem: ContextMenu.Entry<HTMLElement> = {
     name: "Mark Repaired",
     icon: `<i class="fas fa-fw fa-wrench"></i>`,
     callback: html => {
-      const uuid = html.closest(".set")[0].dataset.uuid;
+      const uuid = html.closest<HTMLElement>(".set")!.dataset.uuid;
       let item = (uuid ? fromUuidSync(uuid) : dd(html)?.terminus) as
         | LancerMECH_SYSTEM
         | LancerMECH_WEAPON
@@ -1592,7 +1594,7 @@ function _handleContextMenus(
       item?.update({ "system.destroyed": !item!.system.destroyed });
     },
     condition: html => {
-      const refElement = html.closest(".set")[0];
+      const refElement = html.closest<HTMLElement>(".set");
       if (!refElement) return false;
       const uuid = refElement.dataset.uuid;
       let item = null;
@@ -1611,11 +1613,11 @@ function _handleContextMenus(
   };
 
   // Toggle destroyed status, for items that support it
-  let destroyItem: ContextMenu.Entry<JQuery> = {
+  let destroyItem: ContextMenu.Entry<HTMLElement> = {
     name: "Mark Destroyed",
     icon: `<i class="cci cci-eclipse"></i>`,
     callback: html => {
-      const uuid = html.closest(".set")[0].dataset.uuid;
+      const uuid = html.closest<HTMLElement>(".set")!.dataset.uuid;
       let item = (uuid ? fromUuidSync(uuid) : dd(html)?.terminus) as
         | LancerMECH_SYSTEM
         | LancerMECH_WEAPON
@@ -1624,7 +1626,7 @@ function _handleContextMenus(
       item?.update({ "system.destroyed": !item!.system.destroyed });
     },
     condition: html => {
-      const refElement = html.closest(".set")[0];
+      const refElement = html.closest<HTMLElement>(".set");
       if (!refElement) return false;
       const uuid = refElement.dataset.uuid;
       let item = null;
@@ -1643,11 +1645,11 @@ function _handleContextMenus(
   };
 
   // Fully delete a document
-  let deleteDocument: ContextMenu.Entry<JQuery> = {
+  let deleteDocument: ContextMenu.Entry<HTMLElement> = {
     name: "Delete Document",
     icon: '<i class="fas fa-fw fa-trash"></i>',
-    callback: async (html: JQuery) => {
-      const uuid = html.closest(".set")[0].dataset.uuid;
+    callback: async (html: HTMLElement) => {
+      const uuid = html.closest<HTMLElement>(".set")!.dataset.uuid;
       let item = null;
       try {
         item = (uuid ? fromUuidSync(uuid) : dd(html)?.terminus) as LancerItem | null;
@@ -1664,10 +1666,10 @@ function _handleContextMenus(
 
   // Sets a reference to null
   // Logic elsewhere will clean up the array item (if any) if said array item would be problematic left blank
-  let clearReference: ContextMenu.Entry<JQuery> = {
+  let clearReference: ContextMenu.Entry<HTMLElement> = {
     name: "Unlink",
     icon: '<i class="fas fa-times"></i>',
-    callback: async (html: JQuery) => {
+    callback: async (html: HTMLElement) => {
       // Set as null
       doc.update({ [path(html)!]: null });
     },
@@ -1690,7 +1692,7 @@ function _handleContextMenus(
   };
 
   // Remove an array item (e.x. a counter, tag, or weapon profile)
-  let arrayRemove: ContextMenu.Entry<JQuery> = {
+  let arrayRemove: ContextMenu.Entry<HTMLElement> = {
     name: "Remove",
     icon: '<i class="fas fa-fw fa-trash"></i>',
     callback: html => {
@@ -1719,7 +1721,7 @@ function _handleContextMenus(
   };
 
   // Summon counter editor dialogue
-  let editCounter: ContextMenu.Entry<JQuery> = {
+  let editCounter: ContextMenu.Entry<HTMLElement> = {
     name: "Edit",
     icon: `<i class="fas fa-edit"></i>`,
     callback: html => {
@@ -1731,7 +1733,7 @@ function _handleContextMenus(
   };
 
   // Summon a tag editor dialog
-  let editTag: ContextMenu.Entry<JQuery> = {
+  let editTag: ContextMenu.Entry<HTMLElement> = {
     name: "Edit",
     icon: '<i class="fas fa-edit"></i>',
     callback: html => {
@@ -1751,11 +1753,11 @@ function _handleContextMenus(
   };
 
   // If the "renameSubpath" appears in the dataset, allow simple-prompt to change the name
-  let rename: ContextMenu.Entry<JQuery> = {
+  let rename: ContextMenu.Entry<HTMLElement> = {
     name: "Rename",
     icon: '<i class="fas fa-fw fa-edit"></i>',
     callback: async html => {
-      let full_path = path(html)! + html[0].dataset.renameSubpath;
+      let full_path = path(html)! + html.dataset.renameSubpath;
       let old_val = drilldownDocument(doc, full_path).terminus as string;
       let new_val = await promptText("Rename profile", old_val);
       if (new_val) {
@@ -1764,7 +1766,7 @@ function _handleContextMenus(
         });
       }
     },
-    condition: html => !!(!view_only && html[0].dataset.renameSubpath && dd(html)?.terminus),
+    condition: html => !!(!view_only && html.dataset.renameSubpath && dd(html)?.terminus),
   };
 
   let all = [
@@ -1782,5 +1784,5 @@ function _handleContextMenus(
   ];
 
   // Finally, setup the context menu
-  tippyContextMenu(html.find(selector), event, all);
+  tippyContextMenu(root.querySelectorAll<HTMLElement>(selector), event, all);
 }

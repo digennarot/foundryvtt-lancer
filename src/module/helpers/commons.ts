@@ -502,19 +502,17 @@ export function spoofHelper(fake_data: any): HelperOptions {
  * (e.x. to delete associated entities when remove buttons cleared)
  */
 export function handleGenControls(
-  html: JQuery,
+  root: HTMLElement,
   // Retrieves the data that we will operate on
   doc: LancerActor | LancerItem,
   post_hook?: (ctrl_info: GenControlContext) => any
 ) {
-  html
-    .find(".gen-control")
-    .off("click")
-    .on("click", async event => {
+  root.querySelectorAll<HTMLElement>(".gen-control").forEach(elt => {
+    // Assigning onclick replaces any previous binding, as `.off("click").on("click")` did
+    elt.onclick = async event => {
       event.stopPropagation();
 
       // Collect the raw information / perform initial conversions
-      let elt = event.currentTarget;
       let raw_val = elt.dataset.actionValue;
 
       let val: any = undefined;
@@ -595,7 +593,8 @@ export function handleGenControls(
       if (post_hook) {
         post_hook(ctx);
       }
-    });
+    };
+  });
 }
 
 // Used by above to figure out how to handle "set"/"append" args
@@ -848,16 +847,17 @@ export function popout_editor_button(path: string) {
   return `<a class="fas fa-edit popout-text-edit-button" data-path="${path}"> </a>`;
 }
 
-export function handlePopoutTextEditor(html: JQuery, root_doc: LancerActor | LancerItem) {
-  html.find(".popout-text-edit-button").on("click", async evt => {
-    evt.stopPropagation();
-    const elt = evt.currentTarget;
-    const path = elt.dataset.path;
-    if (path) {
-      let dd = drilldownDocument(root_doc, path);
-      await HTMLEditDialog.edit_text(dd.sub_doc, dd.sub_path);
-    }
-  });
+export function handlePopoutTextEditor(root: HTMLElement, root_doc: LancerActor | LancerItem) {
+  root.querySelectorAll<HTMLElement>(".popout-text-edit-button").forEach(elt =>
+    elt.addEventListener("click", async evt => {
+      evt.stopPropagation();
+      const path = elt.dataset.path;
+      if (path) {
+        let dd = drilldownDocument(root_doc, path);
+        await HTMLEditDialog.edit_text(dd.sub_doc, dd.sub_path);
+      }
+    })
+  );
 }
 
 // A handlebars helper that makes the provided html safe by closing tags and eliminating all on<eventname> attributes
@@ -917,42 +917,43 @@ export function read_form(form_element: HTMLFormElement): Record<string, string 
  * @argument onSelectAny: Called when any options is selected, after calling callback. Useful for closing menus etc
  */
 export function createContextMenu(
-  parent: JQuery<HTMLElement>,
-  options: ContextMenu.Entry<JQuery>[],
+  parent: HTMLElement,
+  options: ContextMenu.Entry<HTMLElement>[],
   onSelectAny?: () => void
 ): Element {
-  let menu = $(`<div class="lancer-context-menu flexcol" />`);
+  let menu = document.createElement("div");
+  menu.className = "lancer-context-menu flexcol";
   for (let o of options) {
-    let ro = $(`<div class="lancer-context-item">${o.icon ?? ""}${o.name}</div>`);
-    ro.on("click", () => {
+    let ro = document.createElement("div");
+    ro.className = "lancer-context-item";
+    ro.innerHTML = `${o.icon ?? ""}${o.name}`;
+    ro.addEventListener("click", () => {
       o.callback(parent);
       if (onSelectAny) onSelectAny();
     });
     menu.append(ro);
   }
-  return menu[0];
+  return menu;
 }
 
 /** Attach a tippy context menu to the given target(s)
  *  Options can be fixed or can be generated based on the specific target to which the context menu is being
- *  @param targets JQuery elements to attach the context menu to.
- * @param event_types JQuery event types to trigger showing the context menu.
+ *  @param targets Elements to attach the context menu to.
+ * @param event_types Space-separated event types to trigger showing the context menu.
  * @param options Array of context menu items.
  */
 export function tippyContextMenu(
-  targets: JQuery<HTMLElement>,
+  targets: ArrayLike<HTMLElement>,
   event_types: string,
-  options: ContextMenu.Entry<JQuery>[]
+  options: ContextMenu.Entry<HTMLElement>[]
 ): void {
-  targets.each((_, _target) => {
-    let target = $(_target);
-
+  for (const target of Array.from(targets)) {
     // Filter the options
     let curr_options = options.filter(o => (o.condition ? o.condition === true || o.condition(target) : true));
-    if (!curr_options.length) return; // No options, no menu
+    if (!curr_options.length) continue; // No options, no menu
 
     // Make the instance
-    const instance = tippy(_target, {
+    const instance = tippy(target, {
       appendTo: () => document.body, // "parent",
       placement: "bottom",
       trigger: "manual",
@@ -966,23 +967,14 @@ export function tippyContextMenu(
     instance.setContent(content);
 
     // Bind it to whatever event is provided. Sometimes we want left clicks, other times right
-    target.on(event_types, async event => {
-      event.stopPropagation();
-      event.preventDefault();
-      /*
-        instance.setProps({
-          getReferenceClientRect: () => ({
-          width: 0,
-          height: 0,
-          top: event.clientY,
-          bottom: event.clientY,
-          left: event.clientX,
-          right: event.clientX,
-        }),
-      */
-      instance.show();
-    });
-  });
+    for (const event_type of event_types.split(/\s+/).filter(Boolean)) {
+      target.addEventListener(event_type, async event => {
+        event.stopPropagation();
+        event.preventDefault();
+        instance.show();
+      });
+    }
+  }
 }
 
 // Isolates a value to ensure it is compliant with a list of values

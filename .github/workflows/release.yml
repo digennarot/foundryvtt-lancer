@@ -78,4 +78,4 @@ jobs:
           # TODO: can we automatically extract the changelog for this release?
           body: |
             
-            [Full changelog](https://github.com/Eranziel/foundryvtt-lancer/blob/master/CHANGELOG.md)
+            [Full changelog](https://github.com/digennarot/foundryvtt-lancer/blob/master/CHANGELOG.md)

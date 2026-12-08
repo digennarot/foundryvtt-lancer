@@ -20,7 +20,11 @@ export interface InventoryDialogData {
  * @extends {Dialog}
  */
 export class InventoryDialog extends Dialog {
-  constructor(readonly actor: LancerActor, dialogData: Dialog.Data, options: Partial<Dialog.Options> = {}) {
+  constructor(
+    readonly actor: LancerActor,
+    dialogData: Dialog.Data,
+    options: Partial<Dialog.Options> = {}
+  ) {
     super(dialogData, options);
     this.actor = actor;
   }
@@ -140,21 +144,22 @@ export class InventoryDialog extends Dialog {
    */
   activateListeners(html: JQuery<HTMLElement>) {
     super.activateListeners(html);
+    const root = this.element[0].querySelector<HTMLElement>(".window-content")!;
 
-    initializeCollapses(html);
-    applyCollapseListeners(html);
+    initializeCollapses(root);
+    applyCollapseListeners(root);
 
     // Everything below here is only needed if the sheet is editable
     let getfunc = () => this.getData();
     let commitfunc = (_: any) => {};
 
     // Enable general controls, so items can be deleted and such
-    handleGenControls(html, this.actor);
+    handleGenControls(root, this.actor);
 
     // Enable ref dragging
-    handleRefDragging(html);
+    handleRefDragging(root);
 
-    handleContextMenus(html, this.actor);
+    handleContextMenus(root, this.actor);
 
     // Make refs clickable to open the item
     $(html).find(".ref.set.click-open").on("click", click_evt_open_ref);

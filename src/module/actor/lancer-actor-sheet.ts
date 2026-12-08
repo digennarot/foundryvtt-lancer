@@ -56,19 +56,21 @@ export class LancerActorSheet<T extends LancerActorType> extends foundry.appv1.s
    */
   activateListeners(html: JQuery) {
     super.activateListeners(html);
+    // Helpers take a plain element; the inner HTML is already inside .window-content when this runs
+    const root = this.element[0].querySelector<HTMLElement>(".window-content")!;
 
     // Enable collapse triggers.
-    initializeCollapses(html);
-    applyCollapseListeners(html);
+    initializeCollapses(root);
+    applyCollapseListeners(root);
 
     // Enable any action grid buttons.
     this._activateActionGridListeners(html);
 
     // Make generic refs clickable to open the item
-    handleRefClickOpen(html);
+    handleRefClickOpen(root);
 
     // Enable ref dragging
-    handleRefDragging(html);
+    handleRefDragging(root);
 
     // Everything below here is only needed if the sheet is editable
     if (!this.options.editable) return;
@@ -80,44 +82,44 @@ export class LancerActorSheet<T extends LancerActorType> extends foundry.appv1.s
     this._activateFlowDragging(html);
 
     // Make +/- buttons work
-    handleInputPlusMinusButtons(html, this.actor);
+    handleInputPlusMinusButtons(root, this.actor);
 
     // Make counter pips work
-    handleCounterInteraction(html, this.actor);
+    handleCounterInteraction(root, this.actor);
 
     // Enable hex use triggers.
-    handleUsesInteraction(html, this.actor);
+    handleUsesInteraction(root, this.actor);
 
     // Enable loading hex triggers.
-    handleLoadedInteraction(html, this.actor);
+    handleLoadedInteraction(root, this.actor);
 
     // Enable charged hex triggers.
-    handleChargedInteraction(html, this.actor);
+    handleChargedInteraction(root, this.actor);
 
     // Enable power use triggers.
-    handlePowerUsesInteraction(html, this.actor);
+    handlePowerUsesInteraction(root, this.actor);
 
     // Enable context menu triggers.
-    handleContextMenus(html, this.actor);
+    handleContextMenus(root, this.actor);
 
     // Enable viewing inventory on sheets that support it
     this._activateInventoryButton(html);
 
     // Make refs droppable, in such a way that we take ownership when dropped
-    handleRefSlotDropping(html, this.actor, x => this.quickOwnDrop(x).then(v => v[0]));
+    handleRefSlotDropping(root, this.actor, x => this.quickOwnDrop(x).then(v => v[0]));
 
     // Enable general controls, so items can be deleted and such
-    handleGenControls(html, this.actor);
+    handleGenControls(root, this.actor);
 
     // Enable popout editors
-    handlePopoutTextEditor(html, this.actor);
+    handlePopoutTextEditor(root, this.actor);
 
     // Add export button.
     // addExportButton(this.object, html);
 
     // Add root dropping
     handleDocDropping(
-      html,
+      html.filter((_, el) => el instanceof HTMLElement).get() as HTMLElement[],
       async (entry, _dest, _event) => this.onRootDrop(entry, _event, _dest),
       (entry, _dest, _event) => this.canRootDrop(entry)
     );
@@ -511,7 +513,7 @@ export class LancerActorSheet<T extends LancerActorType> extends foundry.appv1.s
 
   // This function is called on any dragged item that percolates down to root without being handled
   // Override/extend as appropriate
-  async onRootDrop(_item: ResolvedDropData, _event: JQuery.DropEvent, _dest: JQuery<HTMLElement>): Promise<void> {}
+  async onRootDrop(_item: ResolvedDropData, _event: DragEvent, _dest: HTMLElement): Promise<void> {}
 
   // Override base behavior
   protected _createDragDropHandlers(): DragDrop[] {

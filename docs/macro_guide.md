@@ -11,8 +11,8 @@ these steps.
 
 ### 1. Set up a development environment
 
-[Development Setup Wiki
-Page](https://github.com/Eranziel/foundryvtt-lancer/wiki/Development-Setup)
+See [Developer resources](https://github.com/digennarot/foundryvtt-lancer/blob/master/README.md#developer-resources)
+in the README.
 
 This is necessary to import and export the macro from the compendium.
 
