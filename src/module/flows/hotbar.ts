@@ -94,12 +94,12 @@ export function onHotbarDrop(_bar: any, data: any, slot: number) {
         case BasicFlowType.FullRepair:
           img = `systems/${game.system.id}/assets/icons/macro-icons/repair.svg`;
           title = `Full Repair - ${actor.name}`;
-          flowInvocation = `actor.beginFullRepairFlow(${data.flowArgs?.title ?? ""});`;
+          flowInvocation = `actor.beginFullRepairFlow();`;
           break;
         case BasicFlowType.Stabilize:
           img = `systems/${game.system.id}/assets/icons/macro-icons/marker.svg`;
           title = `Stabilize - ${actor.name}`;
-          flowInvocation = `actor.beginStabilizeFlow(${data.flowArgs?.title ?? ""});`;
+          flowInvocation = `actor.beginStabilizeFlow();`;
           break;
         case BasicFlowType.Overheat:
           img = `systems/${game.system.id}/assets/icons/macro-icons/heat.svg`;
@@ -124,17 +124,17 @@ export function onHotbarDrop(_bar: any, data: any, slot: number) {
         case BasicFlowType.BasicAttack:
           img = `systems/${game.system.id}/assets/icons/macro-icons/weapon.svg`;
           title = `Basic Attack - ${actor.name}`;
-          flowInvocation = `actor.beginBasicAttackFlow(${data.flowArgs?.title ?? ""});`;
+          flowInvocation = `actor.beginBasicAttackFlow();`;
           break;
         case BasicFlowType.TechAttack:
           img = `systems/${game.system.id}/assets/icons/macro-icons/tech_quick.svg`;
           title = `Tech Attack - ${actor.name}`;
-          flowInvocation = `actor.beginBasicTechAttackFlow(${data.flowArgs?.title ?? ""});`;
+          flowInvocation = `actor.beginBasicTechAttackFlow();`;
           break;
         case BasicFlowType.Damage:
           img = `systems/${game.system.id}/assets/icons/macro-icons/weapon.svg`;
           title = `Damage - ${actor.name}`;
-          flowInvocation = `actor.beginDamageFlow(${data.flowArgs?.title ?? ""});`;
+          flowInvocation = `actor.beginDamageFlow();`;
           break;
       }
       if (flowInvocation) {

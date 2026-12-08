@@ -22,6 +22,7 @@ import type { SourceData } from "../source-template";
 import { get_pack_id, importDeployablesFor, insinuate, withIntegrated } from "../util/doc";
 import { fromLid } from "../helpers/from-lid";
 import { deleteStaleItems, type StaleItems, staleItemsOf } from "./stale-items";
+import { mountSlots } from "./mount-slots";
 import type {
   PackedPilotWrapper,
   PackedPilotData,
@@ -688,6 +689,8 @@ export async function importCCv3(pilot: LancerPILOT, importedData: PackedPilotWr
           _id: id,
           ...(item.flavorName ? { name: item.flavorName } : {}),
           system: {
+            destroyed: item.destroyed,
+            cascading: item.cascading,
             uses: {
               value: Math.max(0, (item.maxUses ?? 0) - (item.currentUses ?? 0)),
               max: item.maxUses,
@@ -731,6 +734,9 @@ export async function importCCv3(pilot: LancerPILOT, importedData: PackedPilotWr
             _id: weaponId,
             ...(weaponSlot.flavorName ? { name: weaponSlot.flavorName } : {}),
             system: {
+              loaded: weaponSlot.loaded,
+              destroyed: weaponSlot.destroyed,
+              cascading: weaponSlot.cascading,
               uses: {
                 value: Math.max(0, (weaponSlot.maxUses ?? 0) - (weaponSlot.currentUses ?? 0)),
                 max: weaponSlot.maxUses,
@@ -751,6 +757,8 @@ export async function importCCv3(pilot: LancerPILOT, importedData: PackedPilotWr
             mechItemUpdates.push({
               _id: modId,
               system: {
+                destroyed: mod.destroyed,
+                cascading: mod.cascading,
                 uses: {
                   value: Math.max(0, (mod.maxUses ?? 0) - (mod.currentUses ?? 0)),
                   max: mod.maxUses,
@@ -762,23 +770,13 @@ export async function importCCv3(pilot: LancerPILOT, importedData: PackedPilotWr
           return { weaponId, modId };
         };
 
-        for (const slot of mount.slots) {
+        for (const slot of mountSlots(mount)) {
           if (!slot.weapon) continue;
           const { weaponId, modId } = await processMechWeapon(slot.weapon);
           populatedSlots.push({
             mod: modId,
             weapon: weaponId,
             size: slot.size,
-          });
-        }
-
-        for (const extraSlot of mount.extra) {
-          if (!extraSlot.weapon) continue;
-          const { weaponId, modId } = await processMechWeapon(extraSlot.weapon);
-          populatedSlots.push({
-            mod: modId,
-            weapon: weaponId,
-            size: extraSlot.size,
           });
         }
 
@@ -1157,7 +1155,7 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData) {
       let populatedMounts: SourceData.Mech["loadout"]["weapon_mounts"] = [];
       for (let mount of flatMounts) {
         let populatedSlots: (typeof populatedMounts)[0]["slots"] = [];
-        for (const slot of mount.slots) {
+        for (const slot of mountSlots(mount)) {
           let weapon = slot.weapon ? ((await getMechItemByLid(slot.weapon.id)) as LancerMECH_WEAPON | null) : null;
           let mod =
             weapon && slot.weapon?.mod
@@ -1168,23 +1166,8 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData) {
             weapon: weapon?.id ?? null,
             size: slot.size,
           });
-          // 2nd weapons are in extra, e.g. aux/aux and flex mounts
-          for (const extraSlot of mount.extra) {
-            let weapon = extraSlot.weapon
-              ? ((await getMechItemByLid(extraSlot.weapon.id)) as LancerMECH_WEAPON | null)
-              : null;
-            let mod =
-              weapon && extraSlot.weapon?.mod
-                ? ((await getMechItemByLid(extraSlot.weapon.mod.id)) as LancerWEAPON_MOD | null)
-                : null;
-            populatedSlots.push({
-              mod: mod?.id ?? null,
-              weapon: weapon?.id ?? null,
-              size: slot.size,
-            });
-          }
           if (weapon) assocWeaponData.set(weapon.id!, slot.weapon!);
-          if (mod) assocSystemData.set(weapon!.id!, slot.weapon!.mod!);
+          if (mod) assocSystemData.set(mod.id!, slot.weapon!.mod!);
         }
         populatedMounts.push({
           bracing: mount.lock ?? false,

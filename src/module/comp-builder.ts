@@ -88,17 +88,14 @@ export async function importCP(
     totalItems += cp.data.npcClasses?.length ?? 0;
     totalItems += cp.data.npcClasses?.reduce((acc, nc) => acc + (nc.base_features?.length ?? 0), 0) ?? 0;
 
-    // Iterate over everything in core, collecting all lids into a map of LID -> document
-    let existingLids: Map<string, LancerItem | LancerActor> = new Map();
+    // Collect every existing LID -> document id. The index holds these, so whole documents are not loaded
+    let existingLids: Map<string, string> = new Map();
     for (let et of packTypes) {
       let pack = await get_pack(et);
-      // Get them all
-      // TODO: Use the index to improve performance
-      let docs = await pack.getDocuments();
-      // Get their ids
-      docs.forEach(d => {
-        existingLids.set((d as LancerActor | LancerItem).system.lid || d.name, d as LancerActor | LancerItem);
-      });
+      const index = await pack.getIndex({ fields: ["system.lid"] });
+      for (const entry of index.values()) {
+        existingLids.set((entry as any).system?.lid || entry.name!, entry._id!);
+      }
     }
 
     // Import data to the actual foundry reg
@@ -183,7 +180,7 @@ export async function importCP(
           // Formulate as an update
           existingUpdates.push({
             ...d,
-            _id: existing.id,
+            _id: existing,
             folder: folder?.id,
           });
         } else {

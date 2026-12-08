@@ -451,7 +451,7 @@ Hooks.on("updateToken", (_token, diff) => {
   game.action_manager?.update();
 });
 Hooks.on("updateActor", (_actor, changes): void => {
-  game.action_manager?.update();
+  if (_actor.uuid === game.action_manager?.target?.uuid) game.action_manager?.update();
   triggerStrussFlow(_actor, changes);
   checkPilotBudget(_actor);
 });

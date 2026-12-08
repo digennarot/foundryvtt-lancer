@@ -212,6 +212,11 @@ export async function undoConsumption(event: JQuery.ClickEvent) {
     ui.notifications?.error("No consumption to undo on this message");
     return;
   }
+  // Only someone who may edit the message may refund it; otherwise a second owner could refund the same uses again
+  if (!message.canUserModify(game.user!, "update")) {
+    ui.notifications?.error("You cannot undo consumption from a message you cannot edit");
+    return;
+  }
   for (const entry of undo) {
     const doc = (await fromUuid(entry.uuid)) as { isOwner: boolean; update(c: Record<string, unknown>): Promise<unknown> } | null;
     if (!doc?.isOwner) {
@@ -221,6 +226,5 @@ export async function undoConsumption(event: JQuery.ClickEvent) {
     await doc.update(undoUpdate(entry, path => foundry.utils.getProperty(doc, path)));
   }
   button.remove();
-  // The flag is only cleared when the user may edit the message; the dataset guard covers the rest
-  if (message.canUserModify(game.user!, "update")) await message.unsetFlag(game.system.id, "consumeUndo");
+  await message.unsetFlag(game.system.id, "consumeUndo");
 }

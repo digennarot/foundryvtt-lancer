@@ -208,16 +208,9 @@ async function getPackID(manifest: IContentPackManifest): Promise<string> {
   return `${manifest.author}/${manifest.name}`;
 }
 
+// A missing file is empty; a broken one throws, so the caller reports the pack as failed
 async function getZipData<T>(zip: JSZip, filename: string): Promise<T[]> {
-  let readResult: T[] | null;
-  try {
-    readResult = await readZipJSON<T[]>(zip, filename);
-  } catch (e) {
-    console.error(`Error reading file ${filename} from package, skipping. Error follows:`);
-    console.trace(e);
-    readResult = null;
-  }
-  return readResult || [];
+  return (await readZipJSON<T[]>(zip, filename)) || [];
 }
 
 export function generateItemID(type: string, name: string, manifest?: IContentPackManifest): string {
