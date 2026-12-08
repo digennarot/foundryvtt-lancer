@@ -19,3 +19,6 @@ foundry.js
 
 # foundryvtt-cli
 fvttrc.yml
+
+# Local copy of the Lancer core rulebook: not redistributable, keep out of the repo
+docs/Lancer-Manuale-Base.md
