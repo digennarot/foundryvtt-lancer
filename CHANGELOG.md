@@ -1,3 +1,15 @@
+# 3.1.5 (2026-12-08)
+
+## Automation
+
+- Limited and Loading consumption now follows the limited/loading automation setting alone; the attacks setting no longer disables it.
+- Loading blocks an attack only while the limited/loading automation is on.
+- Warn when a Lock On cannot be consumed because no GM is connected.
+- Overcharge applies its level and heat in a single actor update.
+- A Structure or Overheat prompt is posted when an update takes HP to 0 or heat over the heat cap.
+- "Undo consumption" on chat cards restores uses, loaded, charged, self-heat and overcharge.
+- Click-to-tick on HP, Heat, Structure and Stress stat cards: left click +1, right click -1.
+
 # 3.1.4 (2026-12-08)
 
 ## Foundry v14
