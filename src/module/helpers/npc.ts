@@ -11,21 +11,6 @@ import type { LancerFlowState } from "../flows/interfaces";
 import { miniProfile, type MiniProfileData } from "./chat";
 import type MiniProfile from "../apps/components/MiniProfile.svelte";
 
-export const EffectIcons = {
-  Generic: `systems/lancer/assets/icons/generic_item.svg`,
-  Basic: `systems/lancer/assets/icons/generic_item.svg`,
-  Charge: `systems/lancer/assets/icons/mine.svg`,
-  Deployable: `systems/lancer/assets/icons/deployable.svg`,
-  AI: `systems/lancer/assets/icons/mech_system.svg`,
-  Protocol: `systems/lancer/assets/icons/protocol.svg`,
-  Reaction: `systems/lancer/assets/icons/reaction.svg`,
-  Tech: `systems/lancer/assets/icons/tech_quick.svg`,
-  Drone: `systems/lancer/assets/icons/drone.svg`,
-  Bonus: `systems/lancer/assets/icons/shape_polygon_plus.svg`,
-  Offensive: `systems/lancer/assets/icons/sword_array.svg`,
-  Profile: `systems/lancer/assets/icons/weapon_profile.svg`,
-};
-
 /* ------------------------------------ */
 /* Handlebars Helpers                   */
 /* ------------------------------------ */

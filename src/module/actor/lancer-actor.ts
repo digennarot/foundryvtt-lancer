@@ -201,10 +201,12 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
    * We require a customized active effect application workflow
    */
   prepareBaseData() {
+    // Foundry's base step resets overrides/tokenActiveEffectChanges; without it, synthetic actors crash in applyActiveEffects
+    super.prepareBaseData();
     // Some modules create actors with type "base", or potentially others we don't care about
     if (!(ACTOR_TYPES as string[]).includes(this.type)) {
       console.log("Actor is not a LancerActor:", this);
-      return super.prepareBaseData();
+      return;
     }
     // TODO: Move these to the datamodels themselves
     // 1. First, finalize our system tasks. Items should be (minimally) prepared by now, so we can resolve embedded items
@@ -588,22 +590,8 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
    */
   async quickOwn(document: LancerItem): Promise<[LancerItem, boolean]> {
     if (document.parent != this) {
+      // Full uses and loaded/charged state are set by _onCreateDescendantDocuments
       let results = await insinuate([document], this);
-      for (let newItem of results) {
-        const updates: any = {};
-        if (newItem.isLimited()) {
-          updates["system.uses.value"] = newItem.system.uses.max;
-        }
-        if (newItem.isLoading()) {
-          updates["system.loaded"] = true;
-        }
-        if (newItem.isRecharge()) {
-          updates["system.charged"] = true;
-        }
-        if (Object.values(updates).length > 0) {
-          await newItem.update(updates);
-        }
-      }
       return [results[0], true];
     } else {
       // It's already owned
@@ -644,18 +632,15 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
       newTemplates.forEach(t => this.npcClassSwapPromises.push(this._swapNpcClass(null, t)));
     }
 
-    // Ensure charged/loaded/limited uses are full
-    for (let item of itemDocs) {
-      if (item.isLimited()) {
-        item.update({ "system.uses.value": item.system.uses.max });
-      }
-      if (item.isLoading()) {
-        item.update({ "system.loaded": true });
-      }
-      if (item.isRecharge()) {
-        item.update({ "system.charged": true });
-      }
-    }
+    // Ensure charged/loaded/limited uses are full, in one update
+    const fullUpdates: any[] = itemDocs.flatMap(item => {
+      const u: Record<string, unknown> = {};
+      if (item.isLimited()) u["system.uses.value"] = item.system.uses.max;
+      if (item.isLoading()) u["system.loaded"] = true;
+      if (item.isRecharge()) u["system.charged"] = true;
+      return Object.keys(u).length ? [{ _id: item.id, ...u }] : [];
+    });
+    if (fullUpdates.length) void this.updateEmbeddedDocuments("Item", fullUpdates);
 
     this.effectHelper.propagateEffects(false); // Items / Effects have changed - may need to propagate
   }

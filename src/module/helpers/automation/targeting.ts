@@ -1,16 +1,6 @@
 import type { LancerActor } from "../../actor/lancer-actor";
 import type { SystemTemplates } from "../../system-template";
 
-export function getTargets(): LancerActor[] {
-  const targets = game.user!.targets;
-  const ret: LancerActor[] = [];
-  targets.forEach(token => {
-    ret.push(token.actor!);
-  });
-
-  return ret;
-}
-
 export async function checkForHit(tech: boolean, roll: Roll, target: LancerActor): Promise<boolean> {
   let sysData = (target as any).system as SystemTemplates.actor_universal;
   // 0 means "no value" in Lancer data (see deployable import); Smart treats missing E-Defense as 8

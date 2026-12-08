@@ -8,11 +8,11 @@ Build `vite build` ok; `tsc` 944 → 939 errori (tutti preesistenti, nessuno nuo
 
 ### Bloccanti in v14 — corretti in questo branch
 
-| Problema | Effetto in v14 | Fix |
-|---|---|---|
-| `createChatMessageStep` passa `type: CHAT_MESSAGE_STYLES.IC` (= 2) | `ChatMessage.type` è ora il subtype del documento: `"2" is not a valid type`, **nessuna chat card viene creata** (attacchi, tech, check, structure, overheat, danni: 16 flow) | `style:` al posto di `type:` (`flows/_render.ts`) |
-| Effetti JSON custom (`AE_MODE_SET_JSON`=11, `AE_MODE_APPEND_JSON`=12) | v14 migra `mode: 11` in `type: "custom.11"`, ma l'hook `applyActiveEffect` scatta solo per `type === "custom"`: i bonus danno/gittata delle armi **non si applicano più** | handler registrati in `CONFIG.ActiveEffect.changeTypes["custom.11"/"custom.12"]` (`lancer.ts`, `effects/lancer-active-effect.ts`). Nessuna migrazione dati: i dati salvati vengono già convertiti da Foundry |
-| `system.json` `compatibility` 13/13/13 | il sistema non si installa su v14 | `minimum "14"`, `verified "14.370"`, `maximum "14"` |
+| Problema                                                              | Effetto in v14                                                                                                                                                                | Fix                                                                                                                                                                                                          |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `createChatMessageStep` passa `type: CHAT_MESSAGE_STYLES.IC` (= 2)    | `ChatMessage.type` è ora il subtype del documento: `"2" is not a valid type`, **nessuna chat card viene creata** (attacchi, tech, check, structure, overheat, danni: 16 flow) | `style:` al posto di `type:` (`flows/_render.ts`)                                                                                                                                                            |
+| Effetti JSON custom (`AE_MODE_SET_JSON`=11, `AE_MODE_APPEND_JSON`=12) | v14 migra `mode: 11` in `type: "custom.11"`, ma l'hook `applyActiveEffect` scatta solo per `type === "custom"`: i bonus danno/gittata delle armi **non si applicano più**     | handler registrati in `CONFIG.ActiveEffect.changeTypes["custom.11"/"custom.12"]` (`lancer.ts`, `effects/lancer-active-effect.ts`). Nessuna migrazione dati: i dati salvati vengono già convertiti da Foundry |
+| `system.json` `compatibility` 13/13/13                                | il sistema non si installa su v14                                                                                                                                             | `minimum "14"`, `verified "14.370"`, `maximum "14"`                                                                                                                                                          |
 
 ### Deprecati — corretti (una riga ciascuno)
 
@@ -22,31 +22,31 @@ Build `vite build` ok; `tsc` 944 → 939 errori (tutti preesistenti, nessuno nuo
 
 ### Deprecati — funzionano fino a v16, da migrare (non toccati)
 
-| Area | Dove | Quantità |
-|---|---|---|
-| Schede AppV1 (`foundry.appv1.sheets.ActorSheet/ItemSheet`) | `actor/lancer-actor-sheet.ts` (+ pilot, mech, npc, deployable), `item/item-sheet.ts` (+ frame, license, npc-class, npc-feature) | 10 classi |
-| `FormApplication` | `apps/targeted-form-editor.ts`, `apps/text-editor.ts` | 2 |
-| `Application` | `apps/action/action-manager.ts`, `helpers/svelte-application.ts` | 2 |
-| `new Dialog(` | `apps/simple-prompt.ts`, `flows/full-repair.ts`, `flows/stabilize.ts`, `helpers/automation/combat.ts`, `status-icons.ts` | 5 |
-| jQuery (`html.find`, `$()`) | soprattutto `helpers/item.ts`, `helpers/refs.ts`, `helpers/commons.ts`, `helpers/collapse.ts`, `helpers/dragdrop.ts` | ~115 |
-| `CONST.ACTIVE_EFFECT_MODES.*` (proxy con warning) | `effects/converter.ts`, `models/items/status.ts` | 37 → `type: "override"/"add"` |
-| `MeasuredTemplate` placeable (deprecato, fuso nelle Region) | `canvas/weapon-range-template.ts` | **da testare in app per primo**: è il punto più probabile di rottura oltre i due sopra |
-| Testi "Foundry 13" hard-coded | `world_migration.ts` righe ~70, ~83 | 2 |
+| Area                                                        | Dove                                                                                                                            | Quantità                                                                               |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Schede AppV1 (`foundry.appv1.sheets.ActorSheet/ItemSheet`)  | `actor/lancer-actor-sheet.ts` (+ pilot, mech, npc, deployable), `item/item-sheet.ts` (+ frame, license, npc-class, npc-feature) | 10 classi                                                                              |
+| `FormApplication`                                           | `apps/targeted-form-editor.ts`, `apps/text-editor.ts`                                                                           | 2                                                                                      |
+| `Application`                                               | `apps/action/action-manager.ts`, `helpers/svelte-application.ts`                                                                | 2                                                                                      |
+| `new Dialog(`                                               | `apps/simple-prompt.ts`, `flows/full-repair.ts`, `flows/stabilize.ts`, `helpers/automation/combat.ts`, `status-icons.ts`        | 5                                                                                      |
+| jQuery (`html.find`, `$()`)                                 | soprattutto `helpers/item.ts`, `helpers/refs.ts`, `helpers/commons.ts`, `helpers/collapse.ts`, `helpers/dragdrop.ts`            | ~115                                                                                   |
+| `CONST.ACTIVE_EFFECT_MODES.*` (proxy con warning)           | `effects/converter.ts`, `models/items/status.ts`                                                                                | 37 → `type: "override"/"add"`                                                          |
+| `MeasuredTemplate` placeable (deprecato, fuso nelle Region) | `canvas/weapon-range-template.ts`                                                                                               | **da testare in app per primo**: è il punto più probabile di rottura oltre i due sopra |
+| Testi "Foundry 13" hard-coded                               | `world_migration.ts` righe ~70, ~83                                                                                             | 2                                                                                      |
 
 ## 2. ECC: cosa esiste già
 
 Il codice è già composto per componenti, solo con nomi diversi. Spostare i file in
 `data/components/` cambierebbe ~100 import senza cambiare comportamento: sconsigliato.
 
-| Componente richiesto | Esiste già come |
-|---|---|
-| StructureStressComponent | `template_struss()`, `template_heat()` in `models/actors/shared.ts` + `actor/struss-util.ts` (`StrussHelper`) + flow `structure.ts` / `overheat.ts` |
-| AccuracyDifficultyComponent | `apps/acc_diff/data.svelte.ts` (acc − diff netto, cover, spotter, invisibility) |
-| LoadoutMountComponent | `actor/loadout-util.ts` (`LoadoutHelper`) + aggregazione SP/AI in `LancerActor.prepareBaseData` |
-| ActionEconomyComponent | `template_action_tracking()` (protocol/full/quick/reaction/free/used_reactions) |
-| TechAttackComponent | `flows/tech.ts`, `flows/scan.ts` |
-| NpcTemplateComponent | `models/items/npc_class.ts`, `npc_template.ts`, `LancerActor._swapNpcClass` |
-| Composizione Mech ← Pilot | `MechModel.pilot` (`SyncUUIDRefField`) risolto a runtime, nessun dato duplicato |
+| Componente richiesto        | Esiste già come                                                                                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| StructureStressComponent    | `template_struss()`, `template_heat()` in `models/actors/shared.ts` + `actor/struss-util.ts` (`StrussHelper`) + flow `structure.ts` / `overheat.ts` |
+| AccuracyDifficultyComponent | `apps/acc_diff/data.svelte.ts` (acc − diff netto, cover, spotter, invisibility)                                                                     |
+| LoadoutMountComponent       | `actor/loadout-util.ts` (`LoadoutHelper`) + aggregazione SP/AI in `LancerActor.prepareBaseData`                                                     |
+| ActionEconomyComponent      | `template_action_tracking()` (protocol/full/quick/reaction/free/used_reactions)                                                                     |
+| TechAttackComponent         | `flows/tech.ts`, `flows/scan.ts`                                                                                                                    |
+| NpcTemplateComponent        | `models/items/npc_class.ts`, `npc_template.ts`, `LancerActor._swapNpcClass`                                                                         |
+| Composizione Mech ← Pilot   | `MechModel.pilot` (`SyncUUIDRefField`) risolto a runtime, nessun dato duplicato                                                                     |
 
 Unico refactor ECC con valore reale: estrarre da `LancerActor.prepareBaseData` (blocchi `if is_pilot / is_mech / is_npc`)
 la logica per tipo nei rispettivi `prepareBaseData` dei TypeDataModel. Da fare insieme alla migrazione schede, non prima.

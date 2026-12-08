@@ -190,10 +190,3 @@ export namespace SystemTemplates {
       };
   export type ResolvedSyncUuidRef<T> = ResolvedEmbeddedRef<T>;
 }
-
-// Use this for some "collected" items (e.x. all counters on a mech) or for effect-applied data
-export type Origined<T> = {
-  label: string;
-  origin: string;
-  val: T;
-};

@@ -772,6 +772,3 @@ export const ITEM_TYPES = [
   EntryType.BOND,
   EntryType.WEAPON_MOD,
 ];
-export function is_item_type(type: EntryType): type is LancerItemType {
-  return ITEM_TYPES.includes(type);
-}

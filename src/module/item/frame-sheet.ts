@@ -27,7 +27,9 @@ export class LancerFrameSheet extends LancerItemSheetV2<EntryType.FRAME> {
     // Everything below here is only needed if the sheet is editable
     if (!this.isEditable) return;
     // Watch for select delete on mount
-    this.element.querySelectorAll(".mount-selector").forEach(el => el.addEventListener("change", e => this._onChangeMount(e)));
+    this.element
+      .querySelectorAll(".mount-selector")
+      .forEach(el => el.addEventListener("change", e => this._onChangeMount(e)));
   }
 
   async _prepareContext(options: any) {

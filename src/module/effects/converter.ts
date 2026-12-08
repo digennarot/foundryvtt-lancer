@@ -317,28 +317,6 @@ export function statusInnateEffect(status: LancerSTATUS) {
   };
 }
 
-/**
- * Creates the pseudo-activeeffect-data that goes in the CONFIG.statusEffects variable,
- * based on a particular status
- * @param status Status to convert
- * @returns A value to be placed in CONFIG.statusEffects
- */
-export function statusConfigEffect(status: LancerSTATUS): any {
-  let base = statusInnateEffect(status);
-  return {
-    id: status.system.lid,
-    name: base.name,
-    system: base.system,
-    origin: base.origin,
-    img: base.img,
-    flags: {
-      lancer: {
-        status_type: status.system.type,
-      },
-    },
-  };
-}
-
 // Makes an active effect for an npc class.
 type ClassStatKey = keyof SystemTemplates.NPC.NullableStatBlock;
 const npc_keys: Array<ClassStatKey> = [

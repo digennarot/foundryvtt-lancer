@@ -451,7 +451,7 @@ Hooks.on("updateToken", (_token, diff) => {
   game.action_manager?.update();
 });
 Hooks.on("updateActor", (_actor, changes): void => {
-  game.action_manager?.update();
+  if (_actor.uuid === game.action_manager?.target?.uuid) game.action_manager?.update();
   triggerStrussFlow(_actor, changes);
   checkPilotBudget(_actor);
 });
@@ -531,7 +531,6 @@ Hooks.on("renderCombatTrackerConfig", extendCombatTrackerConfig);
 Hooks.on("preCreateScene", scene => {
   scene.updateSource({ tokenVision: false, fog: { mode: CONST.FOG_EXPLORATION_MODES.DISABLED } });
 });
-
 
 Hooks.on("renderChatMessageHTML", async (cm, el, data) => {
   // TODO: get rid of JQuery?
@@ -650,7 +649,9 @@ Hooks.on("renderChatMessageHTML", async (cm, el, data) => {
 
   // Undo for resources consumed by the action (Limited uses, Loading, Charged, self-heat, overcharge)
   if (cm.getFlag(game.system.id, "consumeUndo")) {
-    html.append(`<button type="button" class="lancer-button lancer-consume-undo"><i class="fas fa-undo"></i> ${game.i18n.localize("lancer.undoConsumption")}</button>`);
+    html.append(
+      `<button type="button" class="lancer-button lancer-consume-undo"><i class="fas fa-undo"></i> ${game.i18n.localize("lancer.undoConsumption")}</button>`
+    );
     html.find(".lancer-consume-undo").on("click", undoConsumption);
   }
 

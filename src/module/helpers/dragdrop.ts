@@ -9,7 +9,6 @@ import { safe_json_parse } from "./commons";
 // more raw api data:
 // https://developer.mozilla.org/en-US/docs/Web/API/Document/drag_event
 
-export type AnyDragoverEvent = DragEvent;
 export type DropHandler = (doc: ResolvedDropData, dest: HTMLElement, evt: DragEvent) => void;
 export type DropPredicate = (drop: ResolvedDropData, drag_dest: HTMLElement, dragover_event: DragEvent) => boolean;
 export type HoverHandler = (

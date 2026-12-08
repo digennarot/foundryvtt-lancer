@@ -17,3 +17,10 @@ export async function deleteStaleItems(stale: StaleItems) {
     if (left.length) await actor.deleteEmbeddedDocuments("Item", left);
   }
 }
+
+/** Create the new items, then delete the old ones. If the create fails, the old items stay. */
+export async function replaceItems(actor: ItemHolder, create: () => Promise<unknown>) {
+  const stale = [staleItemsOf(actor)];
+  await create();
+  await deleteStaleItems(stale);
+}

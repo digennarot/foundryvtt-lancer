@@ -1,12 +1,5 @@
 import { LancerItem, type LancerItemType, type LancerLICENSE } from "./item/lancer-item";
-import {
-  LancerActor,
-  type LancerActorType,
-  type LancerDEPLOYABLE,
-  type LancerMECH,
-  type LancerPILOT,
-} from "./actor/lancer-actor";
-import { LancerActiveEffect } from "./effects/lancer-active-effect";
+import { LancerActor, type LancerDEPLOYABLE } from "./actor/lancer-actor";
 import type { CollapseRegistry } from "./helpers/collapse";
 
 // ------------------------------------------------------
@@ -22,30 +15,6 @@ export interface LancerItemSheetData<T extends LancerItemType> extends ItemSheet
   deployables: Record<string, LancerDEPLOYABLE>;
   org_types?: { [key: string]: string }; // Organization types, only provided on org sheets
   status_types?: { [key: string]: string }; // Status types, only provided on status sheets
-}
-
-export type CachedCloudPilot = {
-  id: string;
-  name: string;
-  callsign: string;
-  cloudID: string;
-  cloudOwnerID: string;
-};
-
-export interface LancerActorSheetData<T extends LancerActorType> extends ActorSheet.Data<ActorSheet.Options> {
-  // Store active mech/pilot at the root level
-  active_mech?: LancerMECH;
-  pilot?: LancerPILOT;
-  // Store cloud pilot cache and potential cloud ids at the root level
-  compConPilotList: Record<string, string>;
-  cleanedOwnerID: string;
-  vaultID: string;
-  rawID: string;
-  effect_categories: ReturnType<(typeof LancerActiveEffect)["prepareActiveEffectCategories"]>;
-  system: Actor.SystemOfType<T>;
-  itemTypes: LancerActor["itemTypes"];
-  collapse: CollapseRegistry;
-  deployables: Record<string, LancerDEPLOYABLE>;
 }
 
 export interface GenControlContext {

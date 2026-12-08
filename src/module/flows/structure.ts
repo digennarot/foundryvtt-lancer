@@ -8,6 +8,7 @@ import { Flow, type FlowState, type Step } from "./flow";
 import { LancerFlowState } from "./interfaces";
 import { DamageRollFlow } from "./damage";
 import { DamageType } from "../enums";
+import { isCrushingHit, structureDestroys } from "./structure-rules";
 
 const lp = LANCER.log_prefix;
 
@@ -218,7 +219,7 @@ export async function rollStructureTable(state: FlowState<LancerFlowState.Primar
 
   // If the result indicates the mech should be destroyed, set the remaining structure to 0.
   // Also subtract the hp which was added in the preStructureRollChecks step.
-  if (result === 0 || (result === 1 && remStruct <= 1)) {
+  if (structureDestroys(result, remStruct)) {
     await actor.update({
       "system.hp.value": actor.system.hp.value - actor.system.hp.max,
       "system.structure.value": 0,
@@ -313,7 +314,7 @@ export async function checkStructureMultipleOnes(
 
   // Crushing hits
   let one_count = (roll.terms as foundry.dice.terms.Die[])[0].results.filter(v => v.result === 1).length;
-  if (one_count > 1) {
+  if (isCrushingHit(one_count)) {
     if (isMonstrosity) {
       state.data.title = monstrosityTableTitles[0];
       state.data.desc = monstrosityTableDescriptions(0, 0);

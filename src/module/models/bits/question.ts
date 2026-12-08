@@ -21,10 +21,3 @@ export class BondQuestionField<
     super(defineBondQuestionFieldSchema(), options);
   }
 }
-
-export function unpackQuestion(data: any): BondQuestionData {
-  return {
-    question: data.question,
-    options: data.options,
-  };
-}
