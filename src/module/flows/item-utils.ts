@@ -4,6 +4,7 @@ import { EntryType, NpcFeatureType } from "../enums";
 import type { SourceData } from "../source-template";
 import { Flow, type FlowState, type Step } from "./flow";
 import { type ConsumeUndo, LancerFlowState } from "./interfaces";
+import { undoUpdate } from "./consume-undo";
 
 export function registerItemUtilSteps(flowSteps: Map<string, Step<any, any> | Flow<any>>) {
   flowSteps.set("checkItemDestroyed", checkItemDestroyed);
@@ -16,9 +17,8 @@ export function registerItemUtilSteps(flowSteps: Map<string, Step<any, any> | Fl
 export async function checkItemDestroyed(
   state: FlowState<LancerFlowState.WeaponRollData | LancerFlowState.TechAttackRollData | LancerFlowState.ActionUseData>
 ): Promise<boolean> {
-  // If this automation option is not enabled, skip the check.
-  const { limited_loading, attacks } = game.settings.get(game.system.id, LANCER.setting_automation);
-  if (!limited_loading && attacks) return true;
+  // If this automation option is not enabled, skip the check (same gate as updateItemAfterAction).
+  if (!game.settings.get(game.system.id, LANCER.setting_automation).limited_loading) return true;
   if (!state.item) return true; // This flow is actor-based, so there is no item to be destroyed.
   if (
     state.item.is_frame() ||
@@ -61,9 +61,8 @@ export async function checkItemLimited(
   >
 ): Promise<boolean> {
   if (!state.data) throw new TypeError(`Flow state missing!`);
-  // If this automation option is not enabled, skip the check.
-  const { limited_loading, attacks } = game.settings.get(game.system.id, LANCER.setting_automation);
-  if (!limited_loading && attacks) return true;
+  // If this automation option is not enabled, skip the check (same gate as updateItemAfterAction).
+  if (!game.settings.get(game.system.id, LANCER.setting_automation).limited_loading) return true;
   if (!state.item) return true; // This flow is actor-based, so there is no item to be destroyed.
   if (state.item.is_talent()) {
     return true; // These items don't support limited uses
@@ -81,15 +80,8 @@ export async function checkItemLimited(
   ) {
     return false;
   }
-  if (state.item.is_frame()) {
-    // Frames are special, we need to check for limited on the core system.
-    if ((state.item.system.core_system.tags ?? []).some(t => t.is_loading)) {
-      // No frames use tags, so none of them track liimited uses.
-      return true;
-    }
-    // The frame is not limited, so we're good.
-    return true;
-  }
+  // No frame core system tracks limited uses
+  if (state.item.is_frame()) return true;
   let cost = 1;
   // @ts-expect-error Yes, state.data.action might not exist, that's why we're checking
   if (state.data.action) cost = state.data.action.cost ?? 1;
@@ -112,9 +104,8 @@ export async function checkItemLimited(
 export async function checkItemCharged(
   state: FlowState<LancerFlowState.WeaponRollData | LancerFlowState.TechAttackRollData | LancerFlowState.ActionUseData>
 ): Promise<boolean> {
-  // If this automation option is not enabled, skip the check.
-  const { limited_loading, attacks } = game.settings.get(game.system.id, LANCER.setting_automation);
-  if (!limited_loading && attacks) return true;
+  // If this automation option is not enabled, skip the check (same gate as updateItemAfterAction).
+  if (!game.settings.get(game.system.id, LANCER.setting_automation).limited_loading) return true;
   if (!state.item) return true; // This flow is actor-based, so there is no item to be destroyed.
   if (!state.item.is_npc_feature()) return true; // Recharge only applies to NPC features
 
@@ -157,7 +148,7 @@ export async function applySelfHeat(
       if (self_heat) {
         state.data.consume_undo = [
           ...(state.data.consume_undo ?? []),
-          { uuid: state.actor.uuid!, changes: { "system.heat.value": state.actor.system.heat.value } },
+          { uuid: state.actor.uuid!, deltas: { "system.heat.value": -self_heat } },
         ];
       }
       await state.actor.update({
@@ -192,14 +183,15 @@ export async function updateItemAfterAction(
       (itemChanges as DeepPartial<SourceData.Reserve>).used = true;
     }
     if (Object.keys(itemChanges).length === 0) return true;
-    // Remember what the consumption overwrites, so the chat card can undo it
+    // Remember what the consumption spent, so the chat card can undo it. Uses are a refund, so later shots survive.
     const before = state.item.toObject().system as Record<string, any>;
-    const undo: Record<string, unknown> = {};
+    const changes: Record<string, unknown> = {};
+    const deltas: Record<string, number> = {};
     for (const key of Object.keys(itemChanges)) {
-      if (key === "uses") undo["system.uses.value"] = before.uses.value;
-      else undo[`system.${key}`] = before[key];
+      if (key === "uses") deltas["system.uses.value"] = before.uses.value - itemChanges.uses!.value!;
+      else changes[`system.${key}`] = before[key];
     }
-    state.data.consume_undo = [...(state.data.consume_undo ?? []), { uuid: state.item.uuid!, changes: undo }];
+    state.data.consume_undo = [...(state.data.consume_undo ?? []), { uuid: state.item.uuid!, changes, deltas }];
     await state.item.update({ system: itemChanges });
   }
   return true;
@@ -220,13 +212,13 @@ export async function undoConsumption(event: JQuery.ClickEvent) {
     ui.notifications?.error("No consumption to undo on this message");
     return;
   }
-  for (const { uuid, changes } of undo) {
-    const doc = (await fromUuid(uuid)) as { isOwner: boolean; update(c: Record<string, unknown>): Promise<unknown> } | null;
+  for (const entry of undo) {
+    const doc = (await fromUuid(entry.uuid)) as { isOwner: boolean; update(c: Record<string, unknown>): Promise<unknown> } | null;
     if (!doc?.isOwner) {
       ui.notifications?.error("You cannot undo consumption on a document you do not own");
       continue;
     }
-    await doc.update(changes);
+    await doc.update(undoUpdate(entry, path => foundry.utils.getProperty(doc, path)));
   }
   button.remove();
   // The flag is only cleared when the user may edit the message; the dataset guard covers the rest

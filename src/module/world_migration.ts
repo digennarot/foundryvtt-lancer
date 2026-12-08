@@ -1,14 +1,11 @@
 // @ts-nocheck
-// We do not care about this file being super rigorous
+// shortcut: untyped against fvtt-types v14 (28 errors, mostly Compendium vs CompendiumCollection), type it when migrations change
 import { LancerActor } from "./actor/lancer-actor";
-import { LCPManager } from "./apps/lcp-manager/lcp-manager";
-import { clearCompendiumData, importCP } from "./comp-builder";
+import { importCP } from "./comp-builder";
 import { LANCER } from "./config";
 import { LancerItem } from "./item/lancer-item";
-import { LancerTokenDocument } from "./token";
 import { generateStunnedEffect } from "./models/items/status";
 import { getBaseContentPack } from "./util/lcps";
-import { version as coreUpdate } from "@massif/lancer-data/package.json";
 
 const { log_prefix: lp } = LANCER;
 
@@ -112,7 +109,6 @@ export async function migrateWorld() {
     return (
       total +
       scene.tokens.contents.reduce((t2, token) => {
-        t2 += 1; // Always count the token
         if (!token.isLinked) {
           // Add the actor and items if it's unlinked
           t2 += 1 + (token.actor?.items.size || 0);
@@ -217,9 +213,9 @@ export async function migrateCompendium(pack: Compendium) {
     }
   } else if (pack.documentName == "Scene") {
     try {
+      // migrateScene writes its own token updates and returns nothing
       let documents = (await pack.getDocuments()) as Scene.Implementation[];
-      let updates = await Promise.all(documents.map(migrateScene));
-      await Scene.updateDocuments(updates, { pack: pack.collection, diff: false, recursive: false, noHook: true });
+      await Promise.all(documents.map(migrateScene));
     } catch (e) {
       migrationFailures++;
       const packLabel = game.i18n.localize(pack.metadata.label);
@@ -252,11 +248,6 @@ export async function migrateActor(actor: LancerActor): Promise<object> {
       _id: actor.id,
       system: actor.system.toObject(true), // To commit any datamodel migrations
     };
-
-    // let currVersion = game.settings.get(game.system.id, LANCER.setting_migration_version);
-    // if (foundry.utils.isNewerVersion("2.0", currVersion)) {
-    //   // ...
-    // }
 
     // Migrate Owned Items
     let itemUpdates = (await Promise.all(actor.items.contents.map(migrateItem))).filter(u => u && !!u._id);
@@ -341,39 +332,9 @@ export async function migrateScene(scene: Scene.Implementation) {
         );
       }
     }
-
-    // Migrate all token documents
-    let tokenUpdates = (await Promise.all(scene.tokens.contents.map(migrateTokenDocument))).filter(u => u && !!u._id);
-    await scene.updateEmbeddedDocuments("Token", tokenUpdates);
   } catch (e) {
     migrationFailures++;
     console.error(`Error while migrating scene [${scene.id} | ${scene.name}]:`, e);
     ui.notifications?.error(`Error while migrating scene ${scene.name}. Check the console for details.`);
-  }
-}
-
-/**
- * Migrates a TokenDocument (not the actor! just the token!).
- * @param token The token document to create an update payload for
- * @return The updateData to apply to the provided item
- */
-export async function migrateTokenDocument(token: LancerTokenDocument): Promise<object> {
-  try {
-    const updateData = {
-      _id: token.id,
-    };
-
-    // let currVersion = game.settings.get(game.system.id, LANCER.setting_migration_version);
-    // if (foundry.utils.isNewerVersion("2.0", currVersion)) {
-    //   // ...
-    // }
-
-    migrationProgress(1);
-    // Return update
-    return updateData;
-  } catch (e) {
-    migrationFailures++;
-    console.error(`Error while migrating token [${token.id} | ${token.name}]:`, e);
-    return {};
   }
 }

@@ -10,11 +10,8 @@ import { DamageHudData } from "../apps/damage";
 // -------- Flow state data types -------------------------------------
 // Each flow uses one of these data types to track its state.
 
-/** Values a flow overwrote when it consumed a resource, so the chat card can restore them. */
-export interface ConsumeUndo {
-  uuid: string;
-  changes: Record<string, unknown>;
-}
+import type { ConsumeUndo } from "./consume-undo";
+export type { ConsumeUndo };
 
 export namespace LancerFlowState {
   // Shared by all rolls
