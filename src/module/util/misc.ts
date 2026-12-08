@@ -100,7 +100,6 @@ export function tokenDocFromUuidSync(
   uuid: string,
   options?: { strict?: boolean }
 ): TokenDocument.Implementation | null {
-  // @ts-expect-error out of date type for fromUuidSync
   const token = fromUuidSync(uuid, options);
   if (!(token instanceof TokenDocument.implementation)) return null;
   return token;

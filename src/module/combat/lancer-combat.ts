@@ -18,10 +18,10 @@ export class LancerCombat<SubType extends Combat.SubType = Combat.SubType> exten
     return super._preCreate(data, options, user);
   }
 
-  async _manageTurnEvents(...args: unknown[]) {
+  override async _manageTurnEvents() {
     // Avoid the Foundry bug where this is called on create, before this.previous is set.
     if (!this.previous) return;
-    super._manageTurnEvents(...args);
+    return super._manageTurnEvents();
   }
 
   /**
@@ -40,8 +40,9 @@ export class LancerCombat<SubType extends Combat.SubType = Combat.SubType> exten
 
   override async startCombat(): Promise<this> {
     this._playCombatSound("startEncounter");
-    const updateData = { round: 1, turn: null };
-    Hooks.callAll("combatStart", this, updateData);
+    // Lancer uses turn: null for "nobody is acting"; the core hook types only allow a number
+    const updateData = { round: 1, turn: null as number | null };
+    Hooks.callAll("combatStart", this, updateData as Combat.CombatStartData);
     await this.resetActivations();
     await this.update(updateData);
     return this;
@@ -52,9 +53,9 @@ export class LancerCombat<SubType extends Combat.SubType = Combat.SubType> exten
     const updateData = { round: this.round + 1, turn: null };
     let advanceTime = Math.max(this.turns.length - (this.turn || 0), 0) * CONFIG.time.turnTime;
     advanceTime += CONFIG.time.roundTime;
-    const updateOptions = { advanceTime, direction: 1 };
+    const updateOptions = { worldTime: { delta: advanceTime }, direction: 1 };
     Hooks.callAll("combatRound", this, updateData, updateOptions);
-    await this.update(updateData, updateOptions as any);
+    await this.update(updateData, updateOptions);
     return this;
   }
 
@@ -62,10 +63,10 @@ export class LancerCombat<SubType extends Combat.SubType = Combat.SubType> exten
    * Ends the current turn without starting a new one
    */
   override async nextTurn(): Promise<this> {
-    const updateData = { turn: null };
-    const updateOptions = { advanceTime: 0, direction: 0 };
-    Hooks.callAll("combatTurn", this, updateData, updateOptions);
-    await this.update(updateData, updateOptions as any);
+    const updateData = { round: this.round, turn: null as number | null };
+    const updateOptions = { worldTime: { delta: 0 }, direction: 0 };
+    Hooks.callAll("combatTurn", this, updateData as Combat.TurnUpdateData, updateOptions);
+    await this.update(updateData, updateOptions);
     return this;
   }
 
@@ -75,9 +76,9 @@ export class LancerCombat<SubType extends Combat.SubType = Combat.SubType> exten
     let advanceTime = 0;
     if (round > 0) advanceTime -= CONFIG.time.roundTime;
     const updateData = { round, turn: null };
-    const updateOptions = { advanceTime, direction: -1 };
+    const updateOptions = { worldTime: { delta: advanceTime }, direction: -1 };
     Hooks.callAll("combatRound", this, updateData, updateOptions);
-    await this.update(updateData, updateOptions as any);
+    await this.update(updateData, updateOptions);
     return this;
   }
 
@@ -86,11 +87,11 @@ export class LancerCombat<SubType extends Combat.SubType = Combat.SubType> exten
    */
   override async previousTurn() {
     if (this.turn === null) return this;
-    const updateData = { turn: null };
-    const updateOptions = { advanceTime: -CONFIG.time.turnTime, direction: -1 };
+    const updateData = { round: this.round, turn: null as number | null };
+    const updateOptions = { worldTime: { delta: -CONFIG.time.turnTime }, direction: -1 };
     await this.combatant?.modifyCurrentActivations(1);
-    Hooks.callAll("combatTurn", this, updateData, updateOptions);
-    await this.update(updateData, updateOptions as any);
+    Hooks.callAll("combatTurn", this, updateData as Combat.TurnUpdateData, updateOptions);
+    await this.update(updateData, updateOptions);
     return this;
   }
 
@@ -121,8 +122,8 @@ export class LancerCombat<SubType extends Combat.SubType = Combat.SubType> exten
     if (!combatant?.activations.value) return this;
     await combatant?.modifyCurrentActivations(-1);
     const turn = this.turns.findIndex(t => t.id === id);
-    const updateData = { turn };
-    const updateOptions = { advanceTime: CONFIG.time.turnTime, direction: 1 as const };
+    const updateData = { round: this.round, turn };
+    const updateOptions = { worldTime: { delta: CONFIG.time.turnTime }, direction: 1 };
     Hooks.callAll("combatTurn", this, updateData, updateOptions);
     return this.update(updateData, updateOptions);
   }
@@ -180,9 +181,11 @@ export class LancerCombatant<SubType extends Combatant.SubType = Combatant.SubTy
   async addActivations(num: number): Promise<this | undefined> {
     if (num === 0) return this;
     return this.update({
-      "system.activations": {
-        max: Math.max((this.activations.max ?? 1) + num, 1),
-        value: Math.max((this.activations.value ?? 0) + num, 0),
+      system: {
+        activations: {
+          max: Math.max((this.activations.max ?? 1) + num, 1),
+          value: Math.max((this.activations.value ?? 0) + num, 0),
+        },
       },
     });
   }
@@ -194,8 +197,10 @@ export class LancerCombatant<SubType extends Combatant.SubType = Combatant.SubTy
   async modifyCurrentActivations(num: number): Promise<this | undefined> {
     if (num === 0) return this;
     return this.update({
-      "system.activations": {
-        value: Math.clamp((this.activations?.value ?? 0) + num, 0, this.activations?.max ?? 1),
+      system: {
+        activations: {
+          value: Math.clamp((this.activations?.value ?? 0) + num, 0, this.activations?.max ?? 1),
+        },
       },
     });
   }
@@ -205,11 +210,17 @@ export class LancerCombatant<SubType extends Combatant.SubType = Combatant.SubTy
  * Interface for the activations object
  */
 interface Activations {
-  max?: number;
-  value?: number;
+  max?: number | null;
+  value?: number | null;
 }
 
 declare module "fvtt-types/configuration" {
+  namespace Hooks {
+    interface HookConfig {
+      LancerCombatRequestActivate: (combat: LancerCombat, id: string) => void;
+    }
+  }
+
   interface FlagConfig {
     Combatant: {
       lancer: {

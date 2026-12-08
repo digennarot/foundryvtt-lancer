@@ -25,7 +25,6 @@ import { CoreActiveFlow } from "../flows/frame";
 import { StatRollFlow } from "../flows/stat";
 import { SystemFlow } from "../flows/system";
 import { DamageRollFlow } from "../flows/damage";
-import { randomString } from "../util/lid";
 import { generateItemID } from "../util/lcps";
 
 const lp = LANCER.log_prefix;
@@ -53,7 +52,7 @@ export class LancerItem<out SubType extends Item.SubType = Item.SubType> extends
   static override getDefaultArtwork(
     itemData: Parameters<typeof Item.getDefaultArtwork>[0]
   ): ReturnType<typeof Item.getDefaultArtwork> {
-    const model = CONFIG.Item.dataModels[itemData?.type ?? "base"] as unknown as
+    const model = (CONFIG.Item.dataModels as Record<string, unknown>)[itemData?.type ?? "base"] as
       | typeof foundry.documents.BaseItem
       | undefined;
     if (model?.getDefaultArtwork instanceof Function) return model.getDefaultArtwork(itemData);
@@ -324,7 +323,8 @@ export class LancerItem<out SubType extends Item.SubType = Item.SubType> extends
         effects.push(frameInnate(this as unknown as LancerFRAME));
         break;
       case EntryType.NPC_CLASS:
-        effects.push(npcClassInnate(this as unknown as LancerNPC_CLASS));
+        let ce = npcClassInnate(this as unknown as LancerNPC_CLASS);
+        if (ce) effects.push(ce);
         break;
       case EntryType.NPC_FEATURE:
         let be = npcFeatureBonusEffects(this as unknown as LancerNPC_FEATURE);
@@ -357,7 +357,7 @@ export class LancerItem<out SubType extends Item.SubType = Item.SubType> extends
         .filter(b => b)
     );
 
-    return effects.map(e => new LancerActiveEffect(e as object, { parent: this }));
+    return effects.map(e => new LancerActiveEffect(e as ActiveEffect.CreateData, { parent: this }));
   }
 
   /** @inheritdoc */
@@ -380,10 +380,9 @@ export class LancerItem<out SubType extends Item.SubType = Item.SubType> extends
     }
 
     console.log(`${lp} Initializing new ${this.type}`);
-    console.log(this.name);
     this.updateSource({
       system: {
-        lid: `${generateItemID(EntryTypeLidPrefix(this.type as EntryType), this.name)}-${randomString(8)}`,
+        lid: `${generateItemID(EntryTypeLidPrefix(this.type as EntryType), this.name)}-${foundry.utils.randomID(8).toLowerCase()}`,
       },
     });
   }
@@ -632,7 +631,8 @@ export class LancerItem<out SubType extends Item.SubType = Item.SubType> extends
   async beginActivationFlow(path?: string) {
     if (!path) {
       // If no path is provided, default to the first action
-      if (!this.system.actions || this.system.actions.length < 1) {
+      const actions = (this.system as { actions?: unknown[] }).actions;
+      if (!actions || actions.length < 1) {
         ui.notifications!.error(`Item ${this.id} has no actions, how did you even get here?`);
         return;
       }

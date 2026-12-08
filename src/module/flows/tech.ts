@@ -1,7 +1,7 @@
 // Import TypeScript modules
 import { LANCER } from "../config";
 import { LancerActor } from "../actor/lancer-actor";
-import { AccDiffHudData, type AccDiffHudDataSerialized } from "../apps/acc_diff";
+import { AccDiffHudData, type AccDiffHudDataParams } from "../apps/acc_diff";
 import { renderTemplateStep } from "./_render";
 import type { SystemTemplates } from "../system-template";
 import { LancerFlowState } from "./interfaces";
@@ -61,7 +61,7 @@ export class TechAttackFlow extends Flow<LancerFlowState.TechAttackRollData> {
 
 function commonMechTechAttackInit(
   state: FlowState<LancerFlowState.TechAttackRollData>,
-  options?: { title?: string; flat_bonus?: number; acc_diff?: AccDiffHudDataSerialized; action_path?: string }
+  options?: { title?: string; flat_bonus?: number; acc_diff?: AccDiffHudDataParams; action_path?: string }
 ) {
   if (!state.data) throw new TypeError(`Tech attack flow state missing!`);
   if (!state.item) throw new TypeError(`Tech attack flow state missing item!`);
@@ -96,7 +96,7 @@ function commonMechTechAttackInit(
 
 export async function initTechAttackData(
   state: FlowState<LancerFlowState.TechAttackRollData>,
-  options?: { title?: string; flat_bonus?: number; acc_diff?: AccDiffHudDataSerialized; action_path?: string }
+  options?: { title?: string; flat_bonus?: number; acc_diff?: AccDiffHudDataParams; action_path?: string }
 ): Promise<boolean> {
   if (!state.data) throw new TypeError(`Tech attack flow state missing!`);
   // If we only have an actor, it's a basic attack
@@ -134,7 +134,7 @@ export async function initTechAttackData(
         ui.notifications?.warn("Non-NPC cannot use an NPC system!");
         return false;
       }
-      let tier_index: number = state.item.system.tier_override || state.actor.system.tier - 1;
+      let tier_index: number = (state.item.system.tier_override || state.actor.system.tier || 1) - 1;
       let asTech = state.item.system as SystemTemplates.NPC.TechData;
       let acc = asTech.accuracy ? (asTech.accuracy[tier_index] ?? 0) : 0;
       state.data.grit = asTech.attack_bonus ? (asTech.attack_bonus[tier_index] ?? 0) : 0;
@@ -201,7 +201,7 @@ export async function printTechAttackCard(
       targets: state.data.hit_results.map(hr => {
         return {
           id: hr.target.document.id,
-          uuid: hr.target.document.uuid,
+          uuid: hr.target.document.uuid!,
           setConditions: !!hr.usedLockOn ? { lockon: !hr.usedLockOn } : undefined,
           total: hr.total,
           hit: hr.hit,

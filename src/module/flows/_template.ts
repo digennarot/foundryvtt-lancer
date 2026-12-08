@@ -11,14 +11,18 @@ type Point = Canvas.Point;
  * @param templateId - The id of the template to use
  */
 export function targetsFromTemplate(templateId: string): void {
-  const template = canvas.scene?.getEmbeddedDocument("MeasuredTemplate", templateId, {}) as any;
+  // shortcut: MeasuredTemplate is deprecated in v14 (removed in v16) and gone from the v14 types; port to Regions before v16
+  const template = (canvas.scene as any)?.getEmbeddedDocument("MeasuredTemplate", templateId, {});
   const grid = canvas?.grid;
   if (template === undefined || canvas === undefined || grid === undefined || canvas.ready !== true) return;
   let test_token: (t: LancerToken) => boolean;
   if (canvas.grid?.type === CONST.GRID_TYPES.GRIDLESS) {
     test_token = (token: LancerToken) => {
       const token_radius = token.document.width! / 2;
-      const range: number = canvas.grid!.measurePath([token.center, template]).distance;
+      const range: number = (canvas.grid as foundry.grid.GridlessGrid).measurePath(
+        [token.center, template],
+        {}
+      ).distance;
 
       if (template.t === "circle") {
         return range <= token_radius + template.distance;
@@ -88,7 +92,7 @@ export function targetsFromTemplate(templateId: string): void {
       ({ x, y }) => canvas.grid!.getOffset({ x: x + sizeX / 2, y: y + sizeY / 2 })
     );
     test_token = (token: LancerToken) => {
-      const token_offsets: BaseGrid.Offset[] = token.document.getOccupiedGridSpaceOffsets();
+      const token_offsets: BaseGrid.Offset2D[] = token.document.getOccupiedGridSpaceOffsets();
       return token_offsets.some(o => template_offsets.some(e => o.i === e.i && o.j === e.j));
     };
   }
@@ -101,11 +105,11 @@ export function targetsFromTemplate(templateId: string): void {
     .tokens!.quadtree!.getObjects(template.object.bounds, {
       collisionTest: o => {
         const t = o.t as any as LancerToken;
-        let skip = (ignore?.tokens.includes(t.id) || ignore?.dispositions.includes(t.document.disposition)) ?? false;
+        let skip = (ignore?.tokens.includes(t.id!) || ignore?.dispositions.includes(t.document.disposition)) ?? false;
         return !skip && t.isVisible && test_token(t);
       },
     })
-    .map(t => t.id);
+    .map(t => t.id!);
   canvas.tokens!.setTargets(targets);
 }
 

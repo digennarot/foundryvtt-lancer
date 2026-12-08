@@ -238,7 +238,8 @@ async function _rollDamage(
   }
 
   await damageRoll.evaluate();
-  damageRoll.dice.forEach(d => (d.options.rollOrder = 2));
+  // rollOrder is read by Dice So Nice
+  damageRoll.dice.forEach(d => ((d.options as { rollOrder?: number }).rollOrder = 2));
   const tooltip = await damageRoll.getTooltip();
 
   return {
@@ -447,7 +448,7 @@ export async function rollCritDamage(state: FlowState<LancerFlowState.DamageRoll
           }
 
           const c_roll = await getCritRoll(result.roll);
-          c_roll.dice.forEach(d => (d.options.rollOrder = 2));
+          c_roll.dice.forEach(d => ((d.options as { rollOrder?: number }).rollOrder = 2));
           const tt = await c_roll.getTooltip();
           return {
             roll: c_roll,
@@ -537,15 +538,15 @@ async function printDamageCard(
     // Targets need to be replaced with their UUIDs to avoid circular references
     damageResults: state.data.damage_results.map(dr => ({
       ...dr,
-      target: dr.target?.document.uuid,
+      target: dr.target?.document.uuid ?? undefined,
     })),
     critDamageResults: state.data.crit_damage_results.map(dr => ({
       ...dr,
-      target: dr.target?.document.uuid,
+      target: dr.target?.document.uuid ?? undefined,
     })),
     targetDamageResults: state.data.targets.map(t => ({
       ...t,
-      target: t.target.document.uuid,
+      target: t.target.document.uuid!,
     })),
     ap: state.data.ap,
     paracausal: state.data.paracausal,
@@ -672,11 +673,8 @@ export async function rollDamageCallback(event: JQuery.ClickEvent) {
       continue;
     }
 
-    // Determine whether lock on was used
-    let usedLockOn = false;
-    if (t.setConditions) {
-      usedLockOn = t.setConditions.lockOn === false ? true : false;
-    }
+    // Attacks mark a consumed lock-on as { lockon: false }, keyed by status id
+    const usedLockOn = t.setConditions?.lockon === false;
 
     hit_results.push({
       target: target.object,
@@ -695,7 +693,7 @@ export async function rollDamageCallback(event: JQuery.ClickEvent) {
   }
 
   // Start a damage flow, prepopulated with the attack data
-  const flow = new DamageRollFlow(item ? item.uuid : attackData.attackerUuid, {
+  const flow = new DamageRollFlow(item ? item.uuid! : attackData.attackerUuid, {
     title: `${item?.name || actor.name} DAMAGE`,
     configurable: true,
     invade: attackData.invade,
@@ -795,7 +793,11 @@ export async function undoDamage(event: JQuery.ClickEvent) {
     ui.notifications?.error("Damage undo button has no chat message");
     return;
   }
-  const target = await fromUuid(event.currentTarget.dataset?.uuid);
+  // One undo per rendered button: a second click before the button is removed would restore the damage twice
+  const undoButton = event.currentTarget as HTMLElement;
+  if (undoButton.dataset.applied) return;
+  undoButton.dataset.applied = "true";
+  const target = (await fromUuid(event.currentTarget.dataset?.uuid)) as unknown as LancerActor | null;
   if (!target || !(target instanceof LancerActor)) {
     ui.notifications?.error("Damage undo button has no target");
     return;

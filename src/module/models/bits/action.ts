@@ -72,7 +72,7 @@ class FrequencyField<Options extends fields.StringField.Options = FrequencyField
 const getActionFieldSchema = () => {
   return {
     lid: new LIDField(),
-    name: new fields.StringField(),
+    name: new fields.StringField({ initial: "" }),
     activation: new fields.StringField({ choices: Object.values(ActivationType), initial: ActivationType.Quick }),
     cost: new fields.NumberField({ min: 0, integer: true, nullable: false }),
     frequency: new FrequencyField(),
@@ -83,7 +83,7 @@ const getActionFieldSchema = () => {
     pilot: new fields.BooleanField(),
     mech: new fields.BooleanField(),
     tech_attack: new fields.BooleanField(),
-    // confirm: new fields.StringField(),
+    // confirm: new fields.StringField({ initial: "" }),
     // available_mounted: new fields.BooleanField(),
     heat_cost: new fields.NumberField({ min: 0, integer: true, nullable: false }),
     // TODO: synergy_locations: make em more fancy or somethin
@@ -91,7 +91,7 @@ const getActionFieldSchema = () => {
     damage: new fields.ArrayField(new DamageField()),
     range: new fields.ArrayField(new RangeField()),
     // ignore_used?
-    // log: new fields.StringField(),
+    // log: new fields.StringField({ initial: "" }),
   };
 };
 
@@ -100,10 +100,9 @@ type ActionFieldSchema = ReturnType<typeof getActionFieldSchema>;
 export type ActionData = fields.SchemaField.InitializedData<ActionFieldSchema>;
 
 // Action field is frequent, but not exactly deserving of a custom class like damage or range. It still needs a custom field (frequency)
-export class ActionField<Options extends fields.SchemaField.Options<ActionFieldSchema>> extends fields.SchemaField<
-  ActionFieldSchema,
-  Options
-> {
+export class ActionField<
+  Options extends fields.SchemaField.Options<ActionFieldSchema> = fields.SchemaField.DefaultOptions,
+> extends fields.SchemaField<ActionFieldSchema, Options> {
   constructor(options?: Options) {
     super(getActionFieldSchema(), options);
   }
@@ -115,7 +114,7 @@ export function unpackAction(data: PackedActionData): ActionData {
   return {
     activation,
     cost: data.cost ?? 0,
-    damage: data.damage?.map(unpackDamage) ?? [],
+    damage: (data.damage?.map(unpackDamage) ?? []) as ActionData["damage"],
     detail: data.detail ?? "",
     frequency: data.frequency ?? "",
     heat_cost: data.heat_cost ?? 0,
@@ -124,7 +123,8 @@ export function unpackAction(data: PackedActionData): ActionData {
     mech: data.mech ?? true,
     name: data.name ?? "Action",
     pilot: data.pilot ?? false,
-    range: data.range?.map(unpackRange) ?? [],
+    // Source data: the RangeField turns these into Range instances when the item loads
+    range: (data.range?.map(unpackRange) ?? []) as ActionData["range"],
     synergy_locations: data.synergy_locations ?? [],
     terse: data.terse ?? "",
     trigger: data.trigger ?? "",

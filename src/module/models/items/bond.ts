@@ -12,8 +12,8 @@ import fields = foundry.data.fields;
 
 const defineBondModelSchema = () => {
   return {
-    major_ideals: new fields.ArrayField(new fields.StringField()),
-    minor_ideals: new fields.ArrayField(new fields.StringField()),
+    major_ideals: new fields.ArrayField(new fields.StringField({ initial: "" })),
+    minor_ideals: new fields.ArrayField(new fields.StringField({ initial: "" })),
     questions: new fields.ArrayField(new BondQuestionField()),
     powers: new fields.ArrayField(new PowerField()),
     ...template_universal_item(),

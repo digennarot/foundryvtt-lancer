@@ -11,7 +11,7 @@ import fields = foundry.data.fields;
 const defineSkillModelSchema = () => {
   return {
     description: new fields.HTMLField(),
-    detail: new fields.StringField(),
+    detail: new fields.StringField({ initial: "" }),
     curr_rank: new fields.NumberField({ nullable: false, initial: 1, min: 1, max: 3 }),
     ...template_universal_item(),
   };

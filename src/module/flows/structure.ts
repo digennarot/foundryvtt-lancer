@@ -79,7 +79,7 @@ export async function preStructureRollChecks(
     }
     const { openSlidingHud: open } = await import("../apps/slidinghud");
     try {
-      await open("struct", { stat: "structure", title: "Structure Damage", actorUuid: actor.uuid });
+      await open("struct", { stat: "structure", title: "Structure Damage", actorUuid: actor.uuid! });
     } catch (_e) {
       // User hit cancel, abort the flow.
       return false;
@@ -299,11 +299,12 @@ export async function checkStructureMultipleOnes(
 
   let roll = state.data.result?.roll;
   if (!roll) throw new TypeError(`Structure check hasn't been rolled yet!`);
-  if (roll.terms[0].rolls?.length > 1) {
+  const pool = roll.terms[0] as foundry.dice.terms.PoolTerm;
+  if (pool.rolls?.length > 1) {
     // This was rolled multiple times - it should be an NPC with the legendary trait
     // Find the selected roll - the one which wasn't discarded - and check whether it has multiple ones.
-    const chosenIndex = (roll.terms as foundry.dice.terms.Die[])[0].results.findIndex(r => !r.discarded);
-    roll = (roll.terms as Die[])[0].rolls[chosenIndex] || roll;
+    const chosenIndex = pool.results.findIndex(r => !r.discarded);
+    roll = pool.rolls[chosenIndex] || roll;
   }
   if (!roll) throw new TypeError(`Structure check hasn't been rolled yet!`);
 

@@ -5,7 +5,7 @@ import { resolveDotpath } from "../helpers/commons";
 import { renderTemplateStep } from "./_render";
 import { LancerFlowState } from "./interfaces";
 import { LancerItem } from "../item/lancer-item";
-import { AccDiffHudData, type AccDiffHudDataSerialized } from "../apps/acc_diff";
+import { AccDiffHudData, type AccDiffHudDataParams } from "../apps/acc_diff";
 import { quickRollHud } from "../apps/quick-roll";
 import type { UUIDRef } from "../source-template";
 import { Flow, type FlowState, type Step } from "./flow";
@@ -40,7 +40,7 @@ export class StatRollFlow extends Flow<LancerFlowState.StatRollData> {
 
 async function initStatRollData(
   state: FlowState<LancerFlowState.StatRollData>,
-  options?: { title?: string; acc_diff?: AccDiffHudDataSerialized }
+  options?: { title?: string; acc_diff?: AccDiffHudDataParams }
 ): Promise<boolean> {
   if (!state.data) throw new TypeError(`Stat roll flow state missing!`);
   // If we only have an actor, it's a HASE roll

@@ -14,7 +14,7 @@ export function template_universal_actor() {
     overshield: new FullBoundedNumberField({ initialValue: 0, max: 14 }),
     inherited_effects: new fields.SchemaField(
       {
-        from_uuid: new fields.StringField(),
+        from_uuid: new fields.StringField({ initial: "" }),
         data: new fields.ArrayField(new fields.ObjectField()),
         visible: new fields.BooleanField(),
       },
@@ -34,7 +34,7 @@ export function template_action_tracking() {
       quick: new fields.BooleanField(),
       reaction: new fields.BooleanField(),
       free: new fields.BooleanField(),
-      used_reactions: new fields.ArrayField(new fields.StringField({ nullable: false })), // lids
+      used_reactions: new fields.ArrayField(new fields.StringField({ nullable: false, initial: "" })), // lids
     }),
   };
 }

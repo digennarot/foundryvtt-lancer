@@ -31,7 +31,7 @@ export class EffectHelper {
   // Set the expected effects from a given uuid
   // Kick off an update if update == true
   // If render, then the update will require redraw.
-  async setEphemeralEffects(source_uuid: string, data: [], visible: boolean = true) {
+  async setEphemeralEffects(source_uuid: string, data: object[], visible: boolean = true) {
     let es: InheritedEffectsState = {
       from_uuid: source_uuid,
       data,
@@ -125,13 +125,12 @@ export class EffectHelper {
     const propagateTo = async (target: LancerActor) => {
       console.debug(`Actor ${this.actor.name} propagating effects to ${target.name}`);
       // Add new from this pilot
-      let changes = foundry.utils.duplicate(this._passdownEffectTracker.curr_value);
+      let changes: ActiveEffect.Source[] = foundry.utils.duplicate(this._passdownEffectTracker.curr_value);
       changes.forEach(c => {
-        c.flags[game.system.id] ??= {};
-        c.flags[game.system.id].deep_origin = c.origin;
+        (c.flags[game.system.id] ??= {}).deep_origin = c.origin;
         c.origin = this.actor.uuid;
       });
-      await target.effectHelper.setEphemeralEffects(this.actor.uuid, changes);
+      await target.effectHelper.setEphemeralEffects(this.actor.uuid!, changes);
     };
 
     // Pilots try to propagate to their mech
@@ -203,6 +202,6 @@ export class EffectHelper {
   }
 
   findEffect(effect: string): LancerActiveEffect | null {
-    return this.actor.effects.find(eff => eff.statuses.some((name: string) => name.includes(effect)));
+    return this.actor.effects.find(eff => eff.statuses.some((name: string) => name.includes(effect))) ?? null;
   }
 }

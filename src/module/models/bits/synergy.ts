@@ -12,6 +12,8 @@ import {
   type WeaponTypeChecklist,
 } from "../../enums";
 import type { PackedSynergyData } from "../../util/unpacking/packed-types";
+import { Damage } from "./damage";
+import { Range } from "./range";
 import {
   DamageTypeChecklistField,
   RangeTypeChecklistField,
@@ -25,7 +27,7 @@ import fields = foundry.data.fields;
 const defineSynergyFieldSchema = () => {
   return {
     locations: new fields.ArrayField(new fields.StringField({ choices: AllSynergyLocations, initial: "any" })),
-    detail: new fields.StringField({ nullable: false }),
+    detail: new fields.StringField({ nullable: false, initial: "" }),
     damage_types: new DamageTypeChecklistField(),
     range_types: new RangeTypeChecklistField(),
     weapon_types: new WeaponTypeChecklistField(),
@@ -38,25 +40,25 @@ type SynergyFieldSchema = ReturnType<typeof defineSynergyFieldSchema>;
 
 export type SynergyData = fields.SchemaField.InitializedData<SynergyFieldSchema>;
 
-export class SynergyField<Options extends fields.SchemaField.Options<SynergyFieldSchema>> extends fields.SchemaField<
-  SynergyFieldSchema,
-  Options
-> {
+export class SynergyField<
+  Options extends fields.SchemaField.Options<SynergyFieldSchema> = fields.SchemaField.DefaultOptions,
+> extends fields.SchemaField<SynergyFieldSchema, Options> {
   constructor(options?: Options) {
     super(defineSynergyFieldSchema(), options);
   }
 
-  migrateSource(sourceData: any, fieldData: any) {
+  // V14 replaced migrateSource (and its super method) with _migrate, which must return the value
+  protected override _migrate(fieldData: any, options: any, _state: any) {
     // In some old imports we never properly separated synergy locations
     if (fieldData.locations?.some((s: string) => s.includes(","))) {
       fieldData.locations = fieldData.locations.flatMap((s: string) => s.split(",").map(s2 => s2.trim()));
     }
     // Ensure all lowercase
-    if (fieldData.locations) {
+    if (fieldData?.locations) {
       fieldData.locations = fieldData.locations.map((l: string) => l.toLowerCase());
     }
 
-    return super.migrateSource(sourceData, fieldData);
+    return super._migrate(fieldData, options, _state);
   }
 }
 
@@ -127,10 +129,11 @@ export function unpackSynergy(data: PackedSynergyData) {
   return {
     detail: data.detail,
     locations,
-    damage_types: null,
-    range_types: null,
-    weapon_sizes: sizes,
-    weapon_types: types,
-    system_types: systems,
+    // All-true checklists mean "no restriction": what the old `null`s were cleaned to anyway
+    damage_types: Damage.MakeChecklist([]),
+    range_types: Range.MakeChecklist([]),
+    weapon_sizes: sizes ?? makeWeaponSizeChecklist([]),
+    weapon_types: types ?? makeWeaponTypeChecklist([]),
+    system_types: systems ?? makeSystemTypeChecklist([]),
   };
 }

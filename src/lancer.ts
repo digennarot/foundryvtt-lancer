@@ -46,7 +46,6 @@ tippy.setDefaultProps({ theme: "lancer-small", arrow: false, delay: [400, 200] }
 // tippy.setDefaultProps({ theme: "lancer", arrow: false, delay: [400, 200], hideOnClick: false, trigger: "click"});
 
 // Import node modules
-// import { importCC } from "./module/actor/import";
 import { LancerCombat, LancerCombatant } from "./module/combat/lancer-combat";
 import { LancerCombatTracker } from "./module/combat/lancer-combat-tracker";
 import {
@@ -62,7 +61,6 @@ import { disableLancerInitiative, handleCombatUpdate } from "./module/helpers/au
 import { gridDist } from "./module/helpers/automation/targeting";
 import { applyCollapseListeners, initializeCollapses } from "./module/helpers/collapse";
 import { applyGlobalDragListeners } from "./module/helpers/dragdrop";
-// import { handleActorExport, validForExport } from "./module/helpers/io";
 import { extendCombatTrackerConfig } from "./module/apps/lancer-initiative-config-form";
 import { handleRefClickOpen } from "./module/helpers/refs";
 import { DeployableModel } from "./module/models/actors/deployable";
@@ -109,6 +107,7 @@ import { WeaponModModel } from "./module/models/items/weapon_mod";
 import { registerTours } from "./module/tours/register-tours";
 import { get_pack_id } from "./module/util/doc";
 import handleSocketMessage from "./module/socket";
+import { migrationNeed, type MigrationNeed } from "./module/migration-version";
 import preloadHUDs from "./module/apps/slidinghud/preload";
 import { LancerGamePause } from "./module/apps/lancer-pause";
 
@@ -129,7 +128,6 @@ addEnrichers();
 Hooks.once("init", () => {
   console.log(`Initializing LANCER RPG System ${LANCER.ASCII}`);
 
-  CONFIG.ActiveEffect.legacyTransferral = false;
   for (const type of [AE_TYPE_SET_JSON, AE_TYPE_APPEND_JSON]) {
     (CONFIG.ActiveEffect as any).changeTypes[type] = { label: `lancer.effect.${type}`, handler: applyJsonChange };
   }
@@ -261,9 +259,9 @@ Hooks.once("init", () => {
   CONFIG.ActiveEffect.documentClass = LancerActiveEffect;
   CONFIG.Token.documentClass = LancerTokenDocument;
   CONFIG.Token.objectClass = LancerToken;
-  // @ts-expect-error ???
   CONFIG.Token.movement.TerrainData = LancerTerrain;
-  CONFIG.Token.movement.actions = foundry.utils.mergeObject(CONFIG.Token.movement.actions, {
+  foundry.utils.mergeObject(CONFIG.Token.movement.actions, {
+    // merges in place
     swim: { canSelect: () => false, deriveTerrainDifficulty: () => 1 },
     burrow: { canSelect: () => false, deriveTerrainDifficulty: () => 1 },
     crawl: {
@@ -316,15 +314,19 @@ Hooks.once("init", () => {
   CONFIG.Combat.documentClass = LancerCombat;
   CONFIG.Combat.fallbackTurnMarker = "systems/lancer/assets/turn-markers/mech-hud.svg";
   CONFIG.Combatant.documentClass = LancerCombatant;
-  CONFIG.ui.combat = LancerCombatTracker;
-  CONFIG.ui.pause = LancerGamePause;
+  // The fvtt-types CONFIG.ui slots expect generic constructors that subclasses with concrete contexts cannot match
+  CONFIG.ui.combat = LancerCombatTracker as unknown as typeof CONFIG.ui.combat;
+  CONFIG.ui.pause = LancerGamePause as unknown as typeof CONFIG.ui.pause;
 
-  CONFIG.Dice.fulfillment.dice = {
+  // Built first, then assigned: the dice map is keyed by any denomination, but a direct literal is checked
+  // against only the core ones
+  const fulfillmentDice = {
     // Disabled due to https://github.com/foundryvtt/foundryvtt/issues/13694
     // dc : { icon: "<i class='fa-solid fa-coins'></i>", label: "dc" },
     d3: { icon: "<i class='fa-solid fa-dice-d6'></i>", label: "d3" },
     ...CONFIG.Dice.fulfillment.dice,
   };
+  CONFIG.Dice.fulfillment.dice = fulfillmentDice;
 
   // Set up default system status icons
   // LancerActiveEffect.updateIcons() is called later, in the ready hook.
@@ -342,7 +344,7 @@ Hooks.once("init", () => {
 
   // ------------------------------------------------------------------------
   // Sliding HUD Zone, including accuracy/difficulty window
-  Hooks.on("renderHeadsUpDisplay", slidingHUD.attach);
+  Hooks.on("renderHeadsUpDisplayContainer", slidingHUD.attach); // V14 name of the HUD render hook
   preloadHUDs();
 
   // Combat tracker HUD modules integration
@@ -453,7 +455,8 @@ Hooks.on("updateActor", (_actor, changes): void => {
 Hooks.on("closeSettingsConfig", () => {
   game.action_manager?.updateConfig();
 });
-Hooks.on("getSceneNavigationContext", async () => {
+Hooks.on("getSceneContextOptions", async () => {
+  // V14 name of the scene navigation menu hook
   game.action_manager && (await game.action_manager!.reset());
 });
 Hooks.on("createCombat", _actor => {
@@ -466,57 +469,21 @@ Hooks.on("updateCombat", (_combat, changes) => {
   if (
     game.settings.get(game.system.id, LANCER.setting_automation).remove_templates &&
     "turn" in changes &&
-    game.user?.isGM
+    game.users?.activeGM?.isSelf
   ) {
     canvas?.templates?.placeables.forEach(t => {
       if (t.document.getFlag("lancer", "isAttack")) t.document.delete();
     });
   }
-  // This can be removed in v10
-  if (foundry.utils.hasProperty(changes, "turn")) {
-    ui.combatCarousel?.render();
-  }
 });
 
 // Handle dropping statuses on tokens
-Hooks.on("dropCanvasData", dropStatusToCanvas);
+Hooks.on("dropCanvasData", (canvas, data) =>
+  dropStatusToCanvas(canvas, data as Parameters<typeof dropStatusToCanvas>[1])
+);
 
 // Create sidebar button to import LCP
 Hooks.on("renderCompendiumDirectory", addLCPManagerButton);
-
-// TODO: keep or remove?
-// This seems broken
-// Hooks.on("getActorDirectoryEntryContext", (_html: JQuery<HTMLElement>, ctxOptions: ContextMenuEntry[]) => {
-//   const editMigratePilot: ContextMenuEntry = {
-//     name: "Migrate Pilot",
-//     icon: '<i class="fas fa-user-circle"></i>',
-//     condition: (li: any) => {
-//       const actor = game.actors?.get(li.data("documentId"));
-//       return actor?.type === "pilot" && validForExport(actor);
-//     },
-//     callback: (li: any) => {
-//       const actor = game.actors?.get(li.data("documentId"));
-//       const dump = handleActorExport(actor, false);
-//       if (dump && actor?.is_pilot()) importCC(actor, dump as any, true);
-//     },
-//   };
-
-//   const editExportPilot: ContextMenuEntry = {
-//     name: "Export Pilot",
-//     icon: '<i class="fas fa-user-circle"></i>',
-//     condition: (li: any) => {
-//       const actor = game.actors?.get(li.data("documentId"));
-//       return actor?.type === "pilot" && validForExport(actor);
-//     },
-//     callback: (li: any) => {
-//       const actor = game.actors?.get(li.data("documentId"));
-//       handleActorExport(actor, true);
-//     },
-//   };
-
-//   ctxOptions.unshift(editMigratePilot);
-//   ctxOptions.unshift(editExportPilot);
-// });
 
 // For the settings tab
 Hooks.on("renderSettings", async (app, html) => {
@@ -526,7 +493,7 @@ Hooks.on("renderCombatTrackerConfig", extendCombatTrackerConfig);
 
 // Disable token vision and fog exploration by default in scene config
 Hooks.on("preCreateScene", scene => {
-  scene.updateSource({ tokenVision: false, "fog.exploration": false });
+  scene.updateSource({ tokenVision: false, fog: { mode: CONST.FOG_EXPLORATION_MODES.DISABLED } });
 });
 
 Hooks.on("renderChatMessageHTML", async (cm, el, data) => {
@@ -622,26 +589,21 @@ Hooks.on("renderChatMessageHTML", async (cm, el, data) => {
     }
   });
 
-  // Highlight attack and damage targets on hover
-  const hoverCallback = async (
-    ev:
-      | JQuery.MouseEnterEvent<HTMLElement, undefined, HTMLElement, HTMLElement>
-      | JQuery.MouseLeaveEvent<HTMLElement, undefined, HTMLElement, HTMLElement>
-  ) => {
+  // Highlight attack and damage targets on hover. One handler per event: the old shared one compared ev.type with
+  // "mouseover"/"mouseout", but jQuery reports "mouseenter"/"mouseleave" to these handlers, so it never fired.
+  const hover = (enter: boolean) => async (ev: JQuery.TriggeredEvent<HTMLElement>) => {
     if (!canvas.ready) return;
     const targetId = $(ev.target).closest("[data-uuid]").data("uuid");
     if (!targetId) return;
-    const token = (await fromUuid(targetId)) as LancerToken | null;
+    const token = ((await fromUuid(targetId)) as LancerTokenDocument | null)?.object;
     if (!token) return;
-    if (ev.type === "mouseover") {
-      token.object._onHoverIn(ev);
-    } else if (ev.type === "mouseout") {
-      token.object._onHoverOut(ev);
-    }
+    // Protected in the types, but it is how core (and other systems) highlight a token from outside the canvas
+    if (enter) token["_onHoverIn"](ev as any);
+    else token["_onHoverOut"](ev as any);
   };
   const atkDmgTargets = html.find(".lancer-hit-target, .lancer-damage-target");
-  atkDmgTargets.on("mouseenter", hoverCallback);
-  atkDmgTargets.on("mouseleave", hoverCallback);
+  atkDmgTargets.on("mouseenter", hover(true));
+  atkDmgTargets.on("mouseleave", hover(false));
 
   html.find(".lancer-damage-flow").on("click", rollDamageCallback);
 
@@ -654,7 +616,7 @@ Hooks.on("renderChatMessageHTML", async (cm, el, data) => {
 });
 
 Hooks.on("hotbarDrop", (_bar, data, slot) => {
-  onHotbarDrop(_bar, data, slot);
+  onHotbarDrop(_bar, data, Number(slot)); // the slot arrives as a dataset string
 });
 
 /**
@@ -728,22 +690,13 @@ function setupSheets() {
  * Check whether the world needs any migration.
  * @return True if migration is required
  */
-async function versionCheck(): Promise<"first_run" | "yes" | "no" | "too_old"> {
+async function versionCheck(): Promise<MigrationNeed> {
   // Determine whether a system migration is required and feasible
-  const currentVersion = game.settings.get(game.system.id, LANCER.setting_migration_version);
-
-  // If it's 0 then it's a fresh install
-  if (currentVersion === "0" || !currentVersion) {
-    return "first_run";
-  }
-
-  // Check if its before new rolling migration system was integrated
-  if (foundry.utils.isNewerVersion("1.0.0", currentVersion)) {
-    return "too_old";
-  }
-
-  // Otherwise return if version is even slightly out of date
-  return foundry.utils.isNewerVersion(game.system.version, currentVersion) ? "yes" : "no";
+  return migrationNeed(
+    game.settings.get(game.system.id, LANCER.setting_migration_version),
+    game.system.version,
+    foundry.utils.isNewerVersion
+  );
 }
 
 async function promptLCPManagerTour() {
@@ -802,9 +755,8 @@ async function doMigration() {
   } else if (needsMigrate == "yes" && game.users.activeGM?.isSelf) {
     // Print the update message to chat
     printUpdateMessage();
+    // Saves the version itself on success; a too-old world must stay unstamped so the warning shows again
     await migrations.migrateWorld();
-    // Update the stored version number for next migration
-    await game.settings.set(game.system.id, LANCER.setting_migration_version, game.system.version);
   } else if (needsMigrate == "yes") {
     ui.notifications!.warn(
       "Your GM needs to migrate this world. Please do not attempt to play the game or edit anything until migrations are done.",

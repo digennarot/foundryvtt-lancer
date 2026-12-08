@@ -1,6 +1,6 @@
 // Import TypeScript modules
 import { LancerActor } from "../actor/lancer-actor";
-import { AccDiffHudData, type AccDiffHudDataSerialized, type RollModifier } from "../apps/acc_diff";
+import { AccDiffHudData, type AccDiffHudDataParams, type RollModifier } from "../apps/acc_diff";
 import { quickRollHud } from "../apps/quick-roll";
 import { LANCER } from "../config";
 import { AttackType, RangeType, WeaponType } from "../enums";
@@ -168,7 +168,7 @@ export async function initAttackData(
   state: FlowState<
     LancerFlowState.AttackRollData | LancerFlowState.WeaponRollData | LancerFlowState.TechAttackRollData
   >,
-  options?: { title?: string; flat_bonus?: number; acc_diff?: AccDiffHudDataSerialized }
+  options?: { title?: string; flat_bonus?: number; acc_diff?: AccDiffHudDataParams }
 ): Promise<boolean> {
   if (!state.data) throw new TypeError(`Attack flow state missing!`);
   // If we only have an actor, it's a basic attack
@@ -182,7 +182,7 @@ export async function initAttackData(
       if (isTech) state.data.grit = state.actor.system.tech_attack;
       else state.data.grit = state.actor.system.grit;
     } else if (state.actor.is_npc()) {
-      state.data.grit = isTech ? state.actor.system.sys : state.actor.system.tier;
+      state.data.grit = isTech ? state.actor.system.sys : (state.actor.system.tier ?? 1);
     }
     // TODO: check bonuses for flat attack bonus
     state.data.acc_diff = options?.acc_diff
@@ -261,7 +261,7 @@ export async function initAttackData(
         ui.notifications?.warn("Non-NPC cannot fire an NPC weapon!");
         return false;
       }
-      let tier_index = (state.item.system.tier_override || state.actor.system.tier) - 1;
+      let tier_index = (state.item.system.tier_override || state.actor.system.tier || 1) - 1;
 
       let asWeapon = state.item.system as SystemTemplates.NPC.WeaponData;
       state.data.attack_type = asWeapon.weapon_type === WeaponType.Melee ? AttackType.Melee : AttackType.Ranged;
@@ -444,7 +444,7 @@ export async function rollAttacks(
         if (!actor || !target) throw new Error("Target could be not obtained from uuid " + targetingData.targetUuid);
         // This is really async despite the warning
         let attack_roll = await new Roll(targetingData.roll).evaluate();
-        attack_roll.dice.forEach(d => (d.options.rollOrder = 1));
+        attack_roll.dice.forEach(d => ((d.options as { rollOrder?: number }).rollOrder = 1)); // Dice So Nice
         const attack_tt = await attack_roll.getTooltip();
         // Lock On is consumed by the createChatMessage hook below, once the card exists
 
@@ -494,11 +494,11 @@ export async function printAttackCard(
     attackData: {
       origin: state.actor.id!,
       attackerUuid: state.actor.uuid!,
-      attackerItemUuid: state.item?.uuid,
+      attackerItemUuid: state.item?.uuid ?? undefined,
       targets: state.data.hit_results.map(hr => {
         return {
           id: hr.target.document.id,
-          uuid: hr.target.document.uuid,
+          uuid: hr.target.document.uuid!,
           setConditions: !!hr.usedLockOn ? { lockon: !hr.usedLockOn } : undefined,
           total: hr.total,
           hit: hr.hit,
@@ -536,19 +536,10 @@ Hooks.on("createChatMessage", async (cm, options, id) => {
     // By uuid, not the viewed scene: the GM may be looking at another one
     const tokenActor = (fromUuidSync(target.uuid) as TokenDocument | null)?.actor as LancerActor | null | undefined;
     if (!tokenActor) return;
-    const statusToApply = [];
-    const statusToRemove = [];
-    for (const [stat, val] of Object.entries(target.setConditions || {})) {
-      if (val) {
-        // Apply status
-        console.log(`(Not) Applying ${stat} to Token ${target.uuid}`);
-        // TODO
-      } else {
-        // Remove status
-        console.log(`Removing ${stat} from Token ${target.uuid}`);
-        statusToRemove.push(stat);
-      }
-    }
-    tokenActor?.effectHelper.removeActiveEffects(statusToRemove);
+    // Only removals are produced today: false marks a condition the attack used up (lock-on)
+    const statusToRemove = Object.entries(target.setConditions || {})
+      .filter(([, val]) => !val)
+      .map(([stat]) => stat);
+    if (statusToRemove.length) tokenActor.effectHelper.removeActiveEffects(statusToRemove);
   });
 });

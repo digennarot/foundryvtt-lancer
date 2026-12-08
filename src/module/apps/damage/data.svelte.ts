@@ -222,7 +222,7 @@ export class DamageHudTarget extends DamageHudBase {
     }
   ): DamageHudTarget {
     let ret: DamageHudTargetParams = {
-      targetUuid: t.document.uuid,
+      targetUuid: t.document.uuid!,
       quality: data?.quality ?? HitQuality.Hit,
       ap: data?.ap || false,
       paracausal: data?.paracausal || false,
@@ -480,7 +480,7 @@ export class DamageHudData {
     }
 
     const hitResults = (data?.hitResults || []).map(
-      hr => new DamageHudHitResult({ ...hr, targetUuid: hr.target.document.uuid })
+      hr => new DamageHudHitResult({ ...hr, targetUuid: hr.target.document.uuid! })
     );
 
     let obj: DamageHudDataParams = {
@@ -490,7 +490,7 @@ export class DamageHudData {
       hitResults: hitResults.map(hr => hr.raw),
       targets: (data?.targets || []).map(t => {
         let ret = {
-          targetUuid: t.document.uuid,
+          targetUuid: t.document.uuid!,
           quality: DamageHudData.getHitQuality(t, hitResults),
           ap: base.ap,
           paracausal: base.paracausal,

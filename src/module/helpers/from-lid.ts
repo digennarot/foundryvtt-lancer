@@ -69,7 +69,7 @@ export function fromLidSync(lid: string, { source = "all" }: Partial<FromLidOpts
 
     document = databases
       .map(db => {
-        const doc = db.index.find(i => i.system?.lid === lid);
+        const doc = db.index.find(i => (i as { system?: { lid?: string } }).system?.lid === lid);
         if (doc) (<any>doc).pack = db.collection;
         return doc;
       })

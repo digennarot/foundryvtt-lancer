@@ -38,6 +38,8 @@ export async function commitDataModelMigrations() {
 
 let toMigrate = 1;
 let migrated = 0;
+// Documents whose migration threw: any failure keeps the world unstamped so the next load retries
+let migrationFailures = 0;
 let migrationNotification: Notification | null = null;
 /**
  * Update the progress bar for the migration
@@ -87,6 +89,7 @@ export async function migrateWorld() {
     return;
   }
 
+  migrationFailures = 0;
   migrationNotification = ui.notifications!.info(
     `Migration to v${game.system.version} in progress. Please do not shut down your world or refresh the page until migration is complete.`,
     {
@@ -157,6 +160,14 @@ export async function migrateWorld() {
   // Ensure data migrations are cleaned up
   await commitDataModelMigrations();
 
+  if (migrationFailures) {
+    ui.notifications.error(
+      `LANCER migration to ${game.system.version}: ${migrationFailures} document(s) failed. Check the console for details; the migration will run again on the next load.`,
+      { permanent: true }
+    );
+    return;
+  }
+
   // Set world as having migrated successfully
   await game.settings.set(game.system.id, LANCER.setting_migration_version, game.system.version);
   // Update the progress bar to 100%
@@ -188,6 +199,7 @@ export async function migrateCompendium(pack: Compendium) {
       let updates = (await Promise.all(documents.map(migrateActor))).filter(u => u && !!u._id);
       await Actor.updateDocuments(updates, { pack: pack.collection, diff: false, recursive: false, noHook: true });
     } catch (e) {
+      migrationFailures++;
       const packLabel = game.i18n.localize(pack.metadata.label);
       console.error(`Error while migrating actor compendium ${packLabel}:`, e);
       ui.notifications?.error(`Error while migrating actor compendium ${packLabel}. Check the console for details.`);
@@ -198,6 +210,7 @@ export async function migrateCompendium(pack: Compendium) {
       let updates = (await Promise.all(documents.map(migrateItem))).filter(u => u && !!u._id);
       await Item.updateDocuments(updates, { pack: pack.collection, diff: false, recursive: false, noHook: true });
     } catch (e) {
+      migrationFailures++;
       const packLabel = game.i18n.localize(pack.metadata.label);
       console.error(`Error while migrating item compendium ${packLabel}:`, e);
       ui.notifications?.error(`Error while migrating item compendium ${packLabel}. Check the console for details.`);
@@ -208,6 +221,7 @@ export async function migrateCompendium(pack: Compendium) {
       let updates = await Promise.all(documents.map(migrateScene));
       await Scene.updateDocuments(updates, { pack: pack.collection, diff: false, recursive: false, noHook: true });
     } catch (e) {
+      migrationFailures++;
       const packLabel = game.i18n.localize(pack.metadata.label);
       console.error(`Error while migrating scene ${packLabel}:`, e);
       ui.notifications?.error(`Error while migrating scene ${packLabel}. Check the console for details.`);
@@ -250,6 +264,7 @@ export async function migrateActor(actor: LancerActor): Promise<object> {
     migrationProgress(1);
     return updateData;
   } catch (e) {
+    migrationFailures++;
     console.error(`Error while migrating actor [${actor.id} | ${actor.name}]:`, e);
     ui.notifications?.error(`Error while migrating actor ${actor.name}. Check the console for details.`);
     return {};
@@ -285,7 +300,7 @@ export async function migrateItem(item: LancerItem): Promise<object> {
         if (!effect) {
           console.log(`${lp} Adding evasion change to existing stunned status ${item.name}`);
           const stunnedEffect = generateStunnedEffect({ name: item.name, description: item.system.effects || "" });
-          updateData.effects = [...(updateData.effects || []), stunnedEffect, ,];
+          updateData.effects = [...(updateData.effects || []), stunnedEffect];
         }
       }
     }
@@ -294,6 +309,7 @@ export async function migrateItem(item: LancerItem): Promise<object> {
     // Return the migrated update data
     return updateData;
   } catch (e) {
+    migrationFailures++;
     console.error(`Error while migrating item ${item.id} ${item.name}:`, e);
     return {};
   }
@@ -315,6 +331,7 @@ export async function migrateScene(scene: Scene.Implementation) {
           await token.actor.update(updateData);
         }
       } catch (e) {
+        migrationFailures++;
         console.error(
           `Error while migrating unlinked token [${token.id} | ${token.name}] in scene [${scene.id} | ${scene.name}]:`,
           e
@@ -329,6 +346,7 @@ export async function migrateScene(scene: Scene.Implementation) {
     let tokenUpdates = (await Promise.all(scene.tokens.contents.map(migrateTokenDocument))).filter(u => u && !!u._id);
     await scene.updateEmbeddedDocuments("Token", tokenUpdates);
   } catch (e) {
+    migrationFailures++;
     console.error(`Error while migrating scene [${scene.id} | ${scene.name}]:`, e);
     ui.notifications?.error(`Error while migrating scene ${scene.name}. Check the console for details.`);
   }
@@ -354,6 +372,7 @@ export async function migrateTokenDocument(token: LancerTokenDocument): Promise<
     // Return update
     return updateData;
   } catch (e) {
+    migrationFailures++;
     console.error(`Error while migrating token [${token.id} | ${token.name}]:`, e);
     return {};
   }

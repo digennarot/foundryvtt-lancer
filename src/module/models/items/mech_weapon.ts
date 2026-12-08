@@ -29,11 +29,11 @@ const defineProfileSchema = () => ({
   damage: new fields.ArrayField(new DamageField()),
   range: new fields.ArrayField(new RangeField()),
   tags: new fields.ArrayField(new TagField()),
-  description: new fields.StringField(),
-  effect: new fields.StringField(),
-  on_attack: new fields.StringField(),
-  on_hit: new fields.StringField(),
-  on_crit: new fields.StringField(),
+  description: new fields.StringField({ initial: "" }),
+  effect: new fields.StringField({ initial: "" }),
+  on_attack: new fields.StringField({ initial: "" }),
+  on_hit: new fields.StringField({ initial: "" }),
+  on_crit: new fields.StringField({ initial: "" }),
   cost: new fields.NumberField({ nullable: false, initial: 0 }),
   skirmishable: new fields.BooleanField(),
   barrageable: new fields.BooleanField(),
@@ -113,8 +113,7 @@ export function unpackMechWeapon(
 ): {
   name: string;
   type: EntryType.MECH_WEAPON;
-  // TODO(LukeAbby): Should specifically be mech weapon's `CreateData`.
-  system: Item.CreateData;
+  system: DeepPartial<SourceData.MechWeapon>;
 } {
   let profiles: Array<Partial<SourceData.MechWeapon["profiles"][0]>> = [];
 

@@ -85,8 +85,8 @@ export class LancerMechSheet extends LancerActorSheet<EntryType.MECH> {
     } else if (is_new && drop.type == "Item" && drop.document.is_mech_weapon()) {
       // If frame, weapon, put it in first available slot. Who cares if it fits
       let currMounts: SourceData.Mech["loadout"]["weapon_mounts"] = foundry.utils.duplicate(
-        this.actor.system._source.loadout.weapon_mounts
-      );
+        (this.actor as LancerMECH).system._source.loadout.weapon_mounts
+      ) as SourceData.Mech["loadout"]["weapon_mounts"];
       let set = false;
       for (let mount of currMounts) {
         if (set) break;
@@ -183,7 +183,7 @@ export class LancerMechSheet extends LancerActorSheet<EntryType.MECH> {
           let mountPath = html[0].dataset.path ?? "";
 
           // Get the current mount
-          let mount = resolveDotpath(this.actor, mountPath) as Actor.OfType<"mech">["loadout"]["weapon_mounts"][0];
+          let mount = resolveDotpath(this.actor, mountPath) as LancerMECH["system"]["loadout"]["weapon_mounts"][0];
           if (!mount) {
             console.error("Bad mountpath:", mountPath);
           }
@@ -227,7 +227,7 @@ export class LancerMechSheet extends LancerActorSheet<EntryType.MECH> {
         let mountPath = html[0].dataset.path ?? "";
 
         // Get the current mount
-        let mount = resolveDotpath(cd, mountPath) as Actor.OfType<"mech">["loadout"]["weapon_mounts"][0];
+        let mount = resolveDotpath(cd, mountPath) as LancerMECH["system"]["loadout"]["weapon_mounts"][0];
         if (!mount) {
           console.error("Bad mountpath:", mountPath);
         }
@@ -272,7 +272,7 @@ export class LancerMechSheet extends LancerActorSheet<EntryType.MECH> {
   }
 
   async getData(): Promise<object> {
-    let data = await super.getData();
+    let data = (await super.getData()) as Record<string, unknown>;
     data.pilot = this.actor.system.pilot?.value;
     data.is_active = this.actor.system.pilot?.value?.system.active_mech?.value == this.actor;
     // data.pilot = await this.actor.system.pilot;

@@ -44,7 +44,7 @@ export function mechSystemView(
   let eff: string | undefined;
 
   const icon_types = [SystemType.Deployable, SystemType.Drone, SystemType.Mod, SystemType.System, SystemType.Tech];
-  if (icon_types.includes(doc.system.type)) {
+  if (icon_types.includes(doc.system.type as SystemType)) {
     if (doc.system.type === SystemType.Tech) {
       icon = `cci cci-${slugify(doc.system.type, "-")}-quick i--4`;
     } else {
@@ -120,7 +120,7 @@ export function mechSystemView(
 // A drag-drop slot for a weapon mount. TODO: delete button, clear button
 function weaponMount(mount_path: string, options: HelperOptions): string {
   let mech = resolveHelperDotpath(options, "actor") as LancerMECH;
-  let mount = resolveHelperDotpath(options, mount_path) as LancerMECH["loadout"]["weapon_mounts"][0];
+  let mount = resolveHelperDotpath(options, mount_path) as LancerMECH["system"]["loadout"]["weapon_mounts"][0];
 
   // If bracing, override
   if (mount.bracing) {
@@ -185,7 +185,7 @@ function weaponMount(mount_path: string, options: HelperOptions): string {
 
 // Helper to display all weapon mounts on a mech loadout
 function allWeaponMountView(loadout_path: string, options: HelperOptions) {
-  let loadout = resolveHelperDotpath(options, loadout_path) as Actor.OfType<"mech">["loadout"];
+  let loadout = resolveHelperDotpath(options, loadout_path) as LancerMECH["system"]["loadout"];
   const weapon_mounts = loadout.weapon_mounts.map((_wep, index) =>
     weaponMount(`${loadout_path}.weapon_mounts.${index}`, options)
   );

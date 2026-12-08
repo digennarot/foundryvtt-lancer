@@ -218,12 +218,15 @@ export type ResolvedDropData =
 // Input is either a stringified JSON dropData or a uuid
 export async function resolveNativeDrop(drop: string | FoundryDropData): Promise<ResolvedDropData | null> {
   // Get dropped data
+  let uuid: string | null = null;
   if (typeof drop == "string") {
+    uuid = drop;
     drop = safe_json_parse(drop) as FoundryDropData;
   }
   if (!drop) {
     // Attempt uuid route
-    let document = await fromUuid(drop);
+    if (!uuid) return null;
+    let document = await fromUuid(uuid);
     if (!document) return null;
     if (document instanceof LancerActor) {
       return {

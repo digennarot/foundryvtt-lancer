@@ -110,7 +110,9 @@ const defineRangeFieldSchema = () => {
 type RangeFieldSchema = ReturnType<typeof defineRangeFieldSchema>;
 
 // Maps RangeData to a Range class
-export class RangeField<Options extends fields.SchemaField.Options<RangeFieldSchema>> extends fields.SchemaField<
+export class RangeField<
+  Options extends fields.SchemaField.Options<RangeFieldSchema> = fields.SchemaField.DefaultOptions,
+> extends fields.SchemaField<
   RangeFieldSchema,
   Options,
   fields.SchemaField.Internal.AssignmentType<RangeFieldSchema, SimpleMerge<Options, fields.SchemaField.DefaultOptions>>,
@@ -126,15 +128,16 @@ export class RangeField<Options extends fields.SchemaField.Options<RangeFieldSch
     return new Range(value);
   }
 
-  migrateSource(sourceData: any, fieldData: any) {
-    if (typeof fieldData.val == "string") {
+  // V14 replaced migrateSource (and its super method) with _migrate, which must return the value
+  protected override _migrate(fieldData: any, options: any, _state: any) {
+    if (typeof fieldData?.val == "string") {
       fieldData.val = parseInt(fieldData.val) || 1;
     }
-    if (fieldData.type) {
+    if (fieldData?.type) {
       fieldData.type = restrict_enum(RangeType, RangeType.Range, fieldData.type);
     }
 
-    return super.migrateSource(sourceData, fieldData);
+    return super._migrate(fieldData, options, _state);
   }
 
   /** @override */

@@ -45,11 +45,11 @@ export async function createChatMessageStep(
     style: CONST.CHAT_MESSAGE_STYLES.IC,
     rolls,
     speaker: {
-      actor: actor,
-      token: actor?.token,
+      actor: actor.id,
+      token: actor?.token?.id,
       alias: !!actor?.token ? actor.token.name : null,
     },
-    content: html,
+    content: typeof html === "string" ? html : html.outerHTML,
     flavor: "",
     flags: flags ? { lancer: flags } : undefined,
   };
@@ -63,5 +63,5 @@ export async function createChatMessageStep(
 
   if (!rolls) delete chat_data.rolls;
   const cm = await ChatMessage.implementation.create(chat_data);
-  cm?.render();
+  (cm as ChatMessage.Implementation | undefined)?.render();
 }

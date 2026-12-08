@@ -72,7 +72,7 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
 
   static DEFAULT_ICON = "icons/svg/mystery-man-black.svg";
   static override getDefaultArtwork(actorData: Parameters<typeof Actor.getDefaultArtwork>[0]) {
-    const model = CONFIG.Actor.dataModels[actorData?.type ?? "base"] as unknown as
+    const model = (CONFIG.Actor.dataModels as Record<string, unknown>)[actorData?.type ?? "base"] as
       | typeof foundry.documents.BaseActor
       | undefined;
     if (model?.getDefaultArtwork instanceof Function) return model.getDefaultArtwork(actorData);
@@ -265,7 +265,7 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
     }
 
     if (this.is_pilot()) {
-      this.system.grit = Math.ceil(this.system.level / 2);
+      this.system.grit = Math.ceil((this.system.level ?? 0) / 2);
       // Base pilot HP from @massif/lancer-data rules; importing the package here would load ~600 KB at startup
       this.system.hp.max = 6 + this.system.grit;
       this.system.bond = (this.items.find(i => i.is_bond()) ?? null) as unknown as LancerBOND | null;
@@ -359,7 +359,7 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
   _markStatuses() {
     if (!this.statuses) return;
     for (const status of this.statuses.keys()) {
-      this.system.statuses[status] = true;
+      (this.system.statuses as Record<string, boolean>)[status] = true;
       // Mark resistances based on statuses
       switch (status) {
         case "resistance_burn":
@@ -421,7 +421,8 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
    * Want to yield from all items ephemeral effects
    * @override
    */
-  *allApplicableEffects() {
+  // Ephemeral effects are not stored documents; core only iterates them, so widen the yield type
+  override *allApplicableEffects(): Generator<any, void, void> {
     yield* super.allApplicableEffects();
 
     // Yield all inherited ephemeral effects
@@ -452,10 +453,10 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
   /** @override
    * This is mostly copy-pasted from Actor.modifyTokenAttribute to allow negative hps, which are useful for structure checks
    */
-  async modifyTokenAttribute(attribute: string, value: any, isDelta = false, isBar = true) {
-    const current = foundry.utils.getProperty(this.system, attribute);
+  async modifyTokenAttribute(attribute: string, value: any, isDelta = false, isBar = true): Promise<this | undefined> {
+    const current = foundry.utils.getProperty(this.system, attribute) as any;
 
-    let updates;
+    let updates: Record<string, number>;
     if (isBar) {
       if (isDelta) value = Number(current.value) + value;
       updates = { [`system.${attribute}.value`]: value };
@@ -465,7 +466,7 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
     }
 
     // Call a hook to handle token resource bar updates
-    const allowed = Hooks.call("modifyTokenAttribute", { attribute, value, isDelta, isBar }, updates);
+    const allowed = Hooks.call("modifyTokenAttribute", { attribute, value, isDelta, isBar }, updates, this);
     return allowed ? this.update(updates) : this;
   }
 
@@ -670,7 +671,7 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
   async _safeDeleteDescendant(
     collection: "Item" | "ActiveEffect",
     effects: ActiveEffect.Implementation[] | LancerItem[],
-    options?: ActiveEffect.Database.DeleteOptions
+    options?: ActiveEffect.Database.DeleteOperation
   ): Promise<any> {
     if (!effects.length) return;
     let toDelete = [];
@@ -748,7 +749,7 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
       new_size = Math.max(1, newFrame.system.stats.size ?? 0);
     } else if (newFrame.is_npc_class() && this.is_npc()) {
       const tier = this.system.tier || 1;
-      new_size = Math.max(1, newFrame.system.base_stats[tier - 1].size);
+      new_size = Math.max(1, newFrame.system.base_stats[tier - 1]?.size ?? 1);
     }
     if (!new_size) return;
     await this.prototypeToken.update({ height: new_size, width: new_size });

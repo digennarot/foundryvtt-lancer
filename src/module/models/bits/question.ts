@@ -7,17 +7,16 @@ export interface BondQuestionData {
 
 const defineBondQuestionFieldSchema = () => {
   return {
-    question: new fields.StringField({ nullable: false }),
-    options: new fields.ArrayField(new fields.StringField({ nullable: false })),
+    question: new fields.StringField({ nullable: false, initial: "" }),
+    options: new fields.ArrayField(new fields.StringField({ nullable: false, initial: "" })),
   };
 };
 
 type BondQuestionFieldSchema = ReturnType<typeof defineBondQuestionFieldSchema>;
 
-export class BondQuestionField<Options extends fields.SchemaField<BondQuestionFieldSchema>> extends fields.SchemaField<
-  BondQuestionFieldSchema,
-  Options
-> {
+export class BondQuestionField<
+  Options extends fields.SchemaField.Options<BondQuestionFieldSchema> = fields.SchemaField.DefaultOptions,
+> extends fields.SchemaField<BondQuestionFieldSchema, Options> {
   constructor(options?: Options) {
     super(defineBondQuestionFieldSchema(), options);
   }

@@ -1,7 +1,7 @@
 import { fittingsForMount, FittingSize, MountType, WeaponSize } from "../enums";
 import { LancerItem } from "../item/lancer-item";
 import type { SourceData } from "../source-template";
-import { LancerActor } from "./lancer-actor";
+import { LancerActor, type LancerMECH } from "./lancer-actor";
 
 /** Holds helper methods for loadout validation etc */
 export class LoadoutHelper {
@@ -259,7 +259,7 @@ export class LoadoutHelper {
    * Yields a simple error message on a misconfigured mount, or null if no issues detected.
    * @param mount Specific mount to validate
    */
-  validateMount(mount: Actor.OfType<"mech">["loadout"]["weapon_mounts"][0]): string | null {
+  validateMount(mount: LancerMECH["system"]["loadout"]["weapon_mounts"][0]): string | null {
     if (this.actor.is_mech()) {
       let loadout = this.actor.system.loadout;
       let hasBracing = loadout.weapon_mounts.some(m => m.bracing);
@@ -348,7 +348,7 @@ export class LoadoutHelper {
       let baseMounts = frame.system.mounts;
 
       let pilot = this.actor.system.pilot?.value;
-      const get_cb = (lid: string) => pilot?.itemTypes.core_bonus.find(cb => cb.system.lid == lid);
+      const get_cb = (lid: string) => pilot?.itemTypes.core_bonus.find((cb: LancerItem) => cb.system.lid == lid);
       let retrofitting = get_cb("cb_mount_retrofitting");
       let improved_armament = get_cb("cb_improved_armament");
       let integrated_weapon = get_cb("cb_integrated_weapon");
@@ -390,7 +390,7 @@ export class LoadoutHelper {
 
       // Generate rest of our mounts
       for (let mt of baseMounts) {
-        newMounts.push(gen_mount(mt));
+        if (mt) newMounts.push(gen_mount(mt));
       }
     }
     this.actor.update({ "system.loadout.weapon_mounts": newMounts });

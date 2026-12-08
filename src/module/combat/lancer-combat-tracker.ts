@@ -113,25 +113,26 @@ export class LancerCombatTracker extends foundry.applications.sidebar.tabs.Comba
     const getCombatant = (li: HTMLElement) => this.viewed?.combatants.get(li.dataset.combatantId!);
     const m: ContextMenu.Entry<HTMLElement>[] = [
       {
-        name: "LANCERINITIATIVE.AddActivation",
+        label: "LANCERINITIATIVE.AddActivation",
         icon: '<i class="fas fa-plus"></i>',
-        callback: (li: HTMLElement) => getCombatant(li)?.addActivations(1),
+        callback: (li: HTMLElement) => void getCombatant(li)?.addActivations(1),
       },
       {
-        name: "LANCERINITIATIVE.RemoveActivation",
+        label: "LANCERINITIATIVE.RemoveActivation",
         icon: '<i class="fas fa-minus"></i>',
-        callback: (li: HTMLElement) => getCombatant(li)?.addActivations(-1),
+        callback: (li: HTMLElement) => void getCombatant(li)?.addActivations(-1),
       },
       {
-        name: "LANCERINITIATIVE.UndoActivation",
+        label: "LANCERINITIATIVE.UndoActivation",
         icon: '<i class="fas fa-undo"></i>',
-        callback: (li: HTMLElement) =>
-          this.viewed
-            ?.deactivateCombatant(li.dataset.combatantId!)
-            .then(() => getCombatant(li)?.modifyCurrentActivations(1)),
+        callback: async (li: HTMLElement) => {
+          if (!this.viewed) return;
+          await this.viewed.deactivateCombatant(li.dataset.combatantId!);
+          await getCombatant(li)?.modifyCurrentActivations(1);
+        },
       },
     ];
-    m.push(...super._getEntryContextOptions().filter((i: any) => i.name !== "COMBAT.CombatantReroll"));
+    m.push(...super._getEntryContextOptions().filter(i => i.label !== "COMBATANT.ACTIONS.Reroll"));
     return m;
   }
 }

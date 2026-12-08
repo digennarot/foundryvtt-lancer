@@ -31,10 +31,6 @@ const lp = LANCER.log_prefix;
 export class LancerItemSheet<T extends LancerItemType> extends foundry.appv1.sheets.ItemSheet<ItemSheet.Options> {
   constructor(document: LancerItem, options: Partial<ItemSheet.Options>) {
     super(document, options);
-    if (this.item.is_mech_weapon()) {
-      // TODO Figure out if this even does anything
-      this.options.initial = `profile${this.item.system.selected_profile_index}`;
-    }
   }
 
   // Tracks collapse state between renders
@@ -158,7 +154,10 @@ function activateItemSheetListeners(root: HTMLElement, item: LancerItem, editabl
 }
 
 /** Adds the Lancer-specific keys (system alias, deployables, license…) to a sheet's template data. */
-async function addItemSheetData<D extends Record<string, any>>(data: D, item: LancerItem): Promise<D & Record<string, any>> {
+async function addItemSheetData<D extends Record<string, any>>(
+  data: D,
+  item: LancerItem
+): Promise<D & Record<string, any>> {
   const out = data as any;
   out.system = item.system; // Set our alias
   out.collapse = {};
@@ -216,7 +215,11 @@ export class LancerItemSheetV2<T extends LancerItemType> extends HandlebarsAppli
 
   _configureRenderParts(_options: any) {
     return {
-      sheet: { template: `systems/${game.system.id}/templates/item/${this.item.type}.hbs`, templates: [], scrollable: [""] },
+      sheet: {
+        template: `systems/${game.system.id}/templates/item/${this.item.type}.hbs`,
+        templates: [],
+        scrollable: [""],
+      },
     };
   }
 

@@ -72,6 +72,7 @@ export function registerFlows() {
   registerNPCSteps(flowSteps);
   registerActionTrackSteps(flowSteps);
 
-  Hooks.callAll("lancer.registerFlows", flowSteps, flows);
+  // Custom hook for modules to add flows and steps
+  (Hooks as any).callAll("lancer.registerFlows", flowSteps, flows);
   return { flows, flowSteps };
 }

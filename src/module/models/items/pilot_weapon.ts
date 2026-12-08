@@ -18,7 +18,7 @@ const definePilotWeaponModelSchema = () => {
     description: new fields.StringField({ nullable: true }),
     range: new fields.ArrayField(new RangeField()),
     damage: new fields.ArrayField(new DamageField()),
-    effect: new fields.StringField(),
+    effect: new fields.StringField({ initial: "" }),
     loaded: new fields.BooleanField(),
 
     ...template_universal_item(),

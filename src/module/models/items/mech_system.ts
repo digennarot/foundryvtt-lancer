@@ -26,7 +26,7 @@ const defineMechSystemModelSchema = () => {
     effect: new fields.HTMLField(),
     sp: new fields.NumberField({ nullable: false, initial: 0 }),
     description: new fields.HTMLField(),
-    type: new fields.StringField(),
+    type: new fields.StringField({ initial: "" }),
     ammo: new fields.ArrayField(new AmmoField()),
     ...template_universal_item(),
     ...template_bascdt(),

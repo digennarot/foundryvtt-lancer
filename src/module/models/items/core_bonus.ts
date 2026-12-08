@@ -16,9 +16,9 @@ import fields = foundry.data.fields;
 const defineCoreBonusModelSchema = () => {
   return {
     description: new fields.StringField({ nullable: true }),
-    effect: new fields.StringField(),
-    mounted_effect: new fields.StringField(),
-    manufacturer: new fields.StringField(),
+    effect: new fields.StringField({ initial: "" }),
+    mounted_effect: new fields.StringField({ initial: "" }),
+    manufacturer: new fields.StringField({ initial: "" }),
     ...template_universal_item(),
     ...template_bascdt(),
   };

@@ -124,8 +124,9 @@ export function friendly_entrytype_name(type: LancerItemType | LancerActorType, 
 // TODO: const MACRO_ICONS
 
 export function TypeIcon(type: EntryType, macro?: boolean): string {
-  const docType = ACTOR_TYPES.includes(type) ? "Actor" : "Item";
-  const img = getDocumentClass(docType).getDefaultArtwork({ type }).img;
+  const docType = ACTOR_TYPES.includes(type as LancerActorType) ? "Actor" : "Item";
+  // Both getDefaultArtwork overrides only read `type`
+  const img = getDocumentClass(docType).getDefaultArtwork({ type } as any).img;
   return img;
 }
 

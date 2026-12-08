@@ -95,9 +95,9 @@ export async function findLicenseFor(item: LancerItem, inActor?: LancerActor): P
   }
   await pack.getIndex();
   const entry =
-    pack.index.find((e) => e.system?.key == licenseKey) ||
+    pack.index.find(e => (e as { system?: { key?: string } }).system?.key == licenseKey) ||
     // Fall back to matching the license name
-    pack.index.find((e) => e.name == licenseKey);
+    pack.index.find(e => e.name == licenseKey);
   if (!entry) {
     console.error(`License not found: ${licenseKey}`);
     return null;
@@ -199,15 +199,11 @@ export async function get_pack(type: LancerItemType | LancerActorType): Promise<
     // Create our metadata
     const entity_type = is_actor_type(type) ? "Actor" : "Item";
     const basename = id.split(".")[1];
-    const metadata: CompendiumCollection.Metadata = {
+    // The server only keeps type, label, name, flags and ownership; it sets package, path and the rest itself
+    const metadata: CompendiumCollection.CreateCompendiumMetadata = {
       name: basename,
       type: entity_type,
       label: `lancer.compendium.${basename}`,
-      banner: `./systems/lancer/assets/banners/${basename}.svg`,
-      system: "lancer",
-      // sort: PackSort[basename],
-      package: "world",
-      path: `./packs/${basename}`,
     };
 
     return CompendiumCollection.createCompendium(metadata);
@@ -225,26 +221,12 @@ export async function insinuate(items: Array<LancerItem>, to: LancerActor): Prom
     if (item.parent == to) {
       oldItems.push(item);
     } else {
-      newItems.push(item.toObject());
-
-      // Also get integrated!
-      let integrated: string[] = [];
-      if (item.is_frame()) {
-        integrated = item.system.core_system.integrated;
-      } else if (item.is_mech_system() || item.is_mech_weapon()) {
-        integrated = item.system.integrated;
-      }
-      for (let i of integrated) {
-        let found = await fromLid(i);
-        if (found) {
-          newItems.push(found.toObject());
-        }
-      }
+      newItems.push(...(await withIntegrated(item)));
     }
   }
 
   // Await and recombine
-  let actualNewItems = await to.createEmbeddedDocuments("Item", newItems) ?? [];
+  let actualNewItems = (await to.createEmbeddedDocuments("Item", newItems as Item.CreateData[])) ?? [];
 
   // Prompt for deployables if they don't yet exist
   for (let item of actualNewItems) {
@@ -253,6 +235,24 @@ export async function insinuate(items: Array<LancerItem>, to: LancerActor): Prom
 
   // Post-process
   return [...oldItems, ...actualNewItems];
+}
+
+/** The item's data, followed by the data of the integrated items it brings along */
+export async function withIntegrated(item: LancerItem): Promise<object[]> {
+  const result: object[] = [item.toObject()];
+  let integrated: string[] = [];
+  if (item.is_frame()) {
+    integrated = item.system.core_system.integrated;
+  } else if (item.is_mech_system() || item.is_mech_weapon()) {
+    integrated = item.system.integrated;
+  }
+  for (let i of integrated) {
+    let found = await fromLid(i);
+    if (found) {
+      result.push(found.toObject());
+    }
+  }
+  return result;
 }
 
 /** Given an item, requests the import of all deployables referenced on that item, to be owned by the provided actor

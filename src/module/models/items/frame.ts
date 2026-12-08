@@ -39,7 +39,7 @@ const defineFrameSchema = () => {
     }),
     traits: new fields.ArrayField(
       new fields.SchemaField({
-        name: new fields.StringField(),
+        name: new fields.StringField({ initial: "" }),
         description: new fields.HTMLField(),
         bonuses: new fields.ArrayField(new BonusField()),
         counters: new fields.ArrayField(new CounterField()),
@@ -52,20 +52,24 @@ const defineFrameSchema = () => {
       })
     ),
     core_system: new fields.SchemaField({
-      name: new fields.StringField(),
+      name: new fields.StringField({ initial: "" }),
       description: new fields.HTMLField(),
-      activation: new fields.StringField({ nullable: false, choices: Object.values(ActivationType) }),
+      activation: new fields.StringField({
+        nullable: false,
+        choices: Object.values(ActivationType),
+        initial: ActivationType.Quick,
+      }),
       deactivation: new fields.StringField({ nullable: true, choices: Object.values(ActivationType), initial: null }),
       // use: new fields.StringField({ nullable: true, choices: Object.values(FrameEffectUse), initial: null }),
       use: new fields.StringField({ nullable: true, initial: null }), // ^ Core data does not adhere to this schema
 
-      active_name: new fields.StringField(),
+      active_name: new fields.StringField({ initial: "" }),
       active_effect: new fields.HTMLField(),
       active_synergies: new fields.ArrayField(new SynergyField()),
       active_bonuses: new fields.ArrayField(new BonusField()),
       active_actions: new fields.ArrayField(new ActionField()),
 
-      passive_name: new fields.StringField(),
+      passive_name: new fields.StringField({ initial: "" }),
       passive_effect: new fields.HTMLField(),
       passive_synergies: new fields.ArrayField(new SynergyField()),
       passive_bonuses: new fields.ArrayField(new BonusField()),

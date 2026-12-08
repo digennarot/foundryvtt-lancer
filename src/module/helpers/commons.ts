@@ -860,17 +860,9 @@ export function handlePopoutTextEditor(root: HTMLElement, root_doc: LancerActor 
   );
 }
 
-// A handlebars helper that makes the provided html safe by closing tags and eliminating all on<eventname> attributes
+// A handlebars helper that makes user-written html safe to render (scripts, event handlers etc. removed)
 export function safe_html_helper(orig: string) {
-  // Do simple html correction
-  let doc = document.createElement("div");
-  doc.innerHTML = orig;
-  orig = doc.innerHTML; // Will have had all tags etc closed
-
-  // then kill all on<event>. Technically this will hit attrs, we don't really care
-  let bad = /on[a-zA-Z\-]+=".*?"/g;
-  orig = orig.replace(bad, "");
-  return orig || defaultPlaceholder;
+  return foundry.utils.cleanHTML(orig) || defaultPlaceholder;
 }
 
 // These typically are the exact same so we made a helper for 'em
@@ -907,7 +899,7 @@ export function saveCancelButtons() {
 // Wraps the build in foundry method
 export function read_form(form_element: HTMLFormElement): Record<string, string | number | boolean> {
   let form_data = new FormDataExtended(form_element);
-  return form_data.object;
+  return form_data.object as Record<string, string | number | boolean>;
 }
 
 /** Clip paths kill native foundry context menus. Mix our own!
@@ -926,9 +918,9 @@ export function createContextMenu(
   for (let o of options) {
     let ro = document.createElement("div");
     ro.className = "lancer-context-item";
-    ro.innerHTML = `${o.icon ?? ""}${o.name}`;
-    ro.addEventListener("click", () => {
-      o.callback(parent);
+    ro.innerHTML = `${o.icon ?? ""}${o.label}`;
+    ro.addEventListener("click", event => {
+      o.callback?.(parent, event as PointerEvent);
       if (onSelectAny) onSelectAny();
     });
     menu.append(ro);

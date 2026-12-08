@@ -7,7 +7,8 @@ import { userOwnsActor } from "../../util/misc";
 
 const lp = LANCER.log_prefix;
 
-export async function handleCombatUpdate(...[combat, changed]: Hooks.HookParameters<"updateCombat">) {
+// Plain parameter types: the spread Hooks.HookParameters<"updateCombat"> form made tsc give up ("excessively deep")
+export async function handleCombatUpdate(combat: LancerCombat, changed: Combat.UpdateData) {
   if (game.users?.activeGM?.isSelf) {
     if (!("turn" in changed) && changed.round !== 1) return;
     if (game.combats!.get(combat.id!)?.combatants.contents.length == 0) return;

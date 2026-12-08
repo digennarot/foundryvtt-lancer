@@ -148,7 +148,10 @@ export class LancerActiveEffect<
     // If no sets are selected, enable the default set
     if (game.ready && !Object.keys(statusIconConfig).some(k => (<any>statusIconConfig)[k])) {
       statusIconConfig.defaultConditionsStatus = true;
-      await game.settings.set(game.system.id, LANCER.setting_status_icons, statusIconConfig);
+      // World setting: only the GM may save it, everyone else just uses the default locally
+      if (game.users?.activeGM?.isSelf) {
+        await game.settings.set(game.system.id, LANCER.setting_status_icons, statusIconConfig);
+      }
     }
 
     /**
@@ -210,9 +213,10 @@ export class LancerActiveEffect<
     CONFIG.statusEffects = configStatuses;
     // Use downandout to mark units as defeated
     CONFIG.specialStatusEffects.DEFEATED = "downandout";
-    // Disable the vision mechanics Foundry applies to certain status names
-    CONFIG.specialStatusEffects.INVISIBLE = null;
-    CONFIG.specialStatusEffects.BLIND = null;
+    // Disable the vision mechanics Foundry applies to certain status names (core treats null as "no such status")
+    const special = CONFIG.specialStatusEffects as Record<string, string | null>;
+    special.INVISIBLE = null;
+    special.BLIND = null;
 
     Hooks.callAll("lancer.statusInitComplete");
   }
@@ -248,46 +252,40 @@ export class LancerActiveEffect<
     if (!items.length) {
       return;
     }
+    // V14 keeps effect changes in system.changes, on documents and on CONFIG.statusEffects entries alike
+    const changesOf = (status: LancerItem) =>
+      [...status.effects].flatMap(e => ("changes" in e.system ? e.system.changes : []));
     // Update the status icons with data from the items. Add any statuses which are missing, and populate descriptions.
     for (const status of items) {
       if (!status.is_status() || !status.system.lid || !status.img) continue;
       const existingStatus = CONFIG.statusEffects.find(s => s.id === status.system.lid);
       if (!existingStatus) {
-        const effects = [...status.effects];
-        const changes = effects.reduce((all, e) => {
-          return all.concat(e.changes || []);
-        }, []);
         CONFIG.statusEffects.push({
           id: status.system.lid,
           name: status.name,
           img: status.img,
           description: status.system.effects,
-          changes,
+          system: { changes: changesOf(status) },
         });
       } else {
-        existingStatus.img = existingStatus.img || existingStatus.icon;
+        // `icon` is the pre-V12 key, still set by some modules
+        existingStatus.img = existingStatus.img || (existingStatus as { icon?: string }).icon;
         existingStatus.img = overwrite ? status.img || existingStatus.img : existingStatus.img || status.img;
         existingStatus.name = overwrite ? status.name || existingStatus.name : existingStatus.name || status.name;
         if (status.system.effects) {
           existingStatus.description = status.system.effects;
         }
-        // If overwrite is on, replace the effect's changes with those from the item.
-        if (overwrite && [...status.effects].length > 0) {
-          const changes = existingStatus.changes || [];
-          status.effects.forEach(e => {
-            if (e.changes && e.changes.length > 0) {
-              changes.push(...e.changes);
-            }
-          });
-          existingStatus.changes = changes;
+        const existingChanges = (existingStatus.system as { changes?: unknown[] } | undefined)?.changes;
+        // If overwrite is on, add the item's effect changes to the status's own.
+        if (overwrite && status.effects.size > 0) {
+          existingStatus.system = {
+            ...existingStatus.system,
+            changes: [...(existingChanges ?? []), ...changesOf(status)],
+          };
         }
         // If not overwriting, insert the changes if the existing status doesn't have any changes.
-        else if (!existingStatus.changes && status.effects.size) {
-          const effects = [...status.effects];
-          const changes = effects.reduce((all, e) => {
-            return all.concat(e.changes || []);
-          }, []);
-          existingStatus.changes = changes;
+        else if (!existingChanges && status.effects.size) {
+          existingStatus.system = { ...existingStatus.system, changes: changesOf(status) };
         }
       }
     }

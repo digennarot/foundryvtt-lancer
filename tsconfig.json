@@ -6,7 +6,7 @@
     "moduleResolution": "bundler",
     "experimentalDecorators": true,
     "sourceMap": true,
-    "types": ["fvtt-types", "svelte"],
+    "types": ["fvtt-types", "svelte", "vite/client"],
     "strict": true,
     "esModuleInterop": true,
     "noEmit": true,

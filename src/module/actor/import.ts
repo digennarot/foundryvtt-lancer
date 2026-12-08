@@ -19,8 +19,9 @@ import {
 } from "../item/lancer-item";
 import { type PowerData, unpackPower } from "../models/bits/power";
 import type { SourceData } from "../source-template";
-import { get_pack_id, insinuate } from "../util/doc";
+import { get_pack_id, importDeployablesFor, insinuate, withIntegrated } from "../util/doc";
 import { fromLid } from "../helpers/from-lid";
+import { deleteStaleItems, type StaleItems, staleItemsOf } from "./stale-items";
 import type {
   PackedPilotWrapper,
   PackedPilotData,
@@ -214,16 +215,14 @@ async function updateMech(
   });
 }
 
-/**
- * Clear all embedded documents related to the given pilot
- * @param pilot - The pilot actor to delete embedded documents off of
- */
-async function clearPilotEmbeddedDocuments(pilot: LancerPILOT) {
-  await pilot.deleteEmbeddedDocuments("Item", Array.from(pilot.items.keys()));
-  let existing_mechs = game.actors?.filter((a: LancerActor) => a.is_mech() && a.system.pilot?.value == pilot) ?? [];
-  for (let m of existing_mechs) {
-    await m.deleteEmbeddedDocuments("Item", Array.from(m.items.keys()));
-  }
+/** The pilot and the mechs linked to it */
+function pilotAndMechs(pilot: LancerPILOT): LancerActor[] {
+  return [pilot, ...(game.actors?.filter((a: LancerActor) => a.is_mech() && a.system.pilot?.value == pilot) ?? [])];
+}
+
+/** Delete all items of an actor. Also used on a mech found by LID that is not linked to this pilot. */
+async function clearItems(actor: LancerActor) {
+  if (actor.items.size) await actor.deleteEmbeddedDocuments("Item", Array.from(actor.items.keys()));
 }
 
 /**
@@ -288,46 +287,56 @@ async function promptLoadoutSelection(loadouts: string[]) {
   });
 }
 
+/** Item data waiting to be created on one actor, in a single call by `flushItems` */
+type ItemQueue = {
+  actor: LancerPILOT | LancerMECH;
+  items: object[];
+  /** LIDs not found in any compendium */
+  missing: { actor: string; lid: string }[];
+};
+
+/** Queue item data under a new id, so loadouts and mounts can point at it before it exists */
+function queueItem(queue: ItemQueue, data: object): string {
+  const _id = foundry.utils.randomID();
+  queue.items.push({ ...data, _id });
+  return _id;
+}
+
 /**
- * Gets an actor's Item by their LID and tries to insert the item into their Document.
- * Searches from the item pool first before attempting to look up the Compendium entry.
- * @param lid           - LID to lookup
- * @param actor         - Actor to insert the embedded documents into
- * @param itemPool      - Item pool to reference
- * @param missingItems  - Array appending an object holding the `actor` and `lid` of any failed lookups
- * @return The `LancerItem` if successful or `null`
+ * Queue the compendium item with this LID, with its integrated items.
+ * Not in a compendium: record it as missing and queue `fallback()`, built from the Comp/Con data, instead.
+ * @return The id the item will have
  */
-async function getOrCreateActorItemByLid(
-  lid: string,
-  actor: LancerPILOT | LancerMECH,
-  itemPool: LancerItem[],
-  missingItems: { actor: string; lid: string }[]
-): Promise<LancerItem | null> {
-  let existingItem = itemPool.findSplice(i => (i as any).system.lid == lid);
-  if (existingItem) return existingItem;
-  let fromCompendium = (await fromLid(lid)) as LancerItem | null;
+async function queueItemByLid(queue: ItemQueue, lid: string, fallback: () => object): Promise<string> {
+  const fromCompendium = (await fromLid(lid)) as LancerItem | null;
   if (!fromCompendium) {
-    missingItems.push({ actor: actor.name, lid });
-    return null;
+    queue.missing.push({ actor: queue.actor.name, lid });
+    return queueItem(queue, fallback());
   }
-  return (await insinuate([fromCompendium], actor))[0] ?? null;
+  const [main, ...integrated] = await withIntegrated(fromCompendium);
+  const id = queueItem(queue, main);
+  integrated.forEach(i => queueItem(queue, i));
+  return id;
+}
+
+/** Create every queued item in one call, then import the deployables they need, as `insinuate` does */
+async function flushItems(queue: ItemQueue) {
+  const created = (await queue.actor.createEmbeddedDocuments("Item", queue.items as any, { keepId: true })) ?? [];
+  queue.items = [];
+  for (const item of created) await importDeployablesFor(item as LancerItem, queue.actor);
 }
 
 /**
  * Wrapper function to determine which importer to use
  */
-export async function importCC(
-  pilot: LancerPILOT,
-  importedData: PackedPilotData | PackedPilotWrapper,
-  clearFirst = true
-) {
+export async function importCC(pilot: LancerPILOT, importedData: PackedPilotData | PackedPilotWrapper) {
   // CCv3 JSON exports have a wrapper that is missing in sharecode/cloud fetching
   // `originId` is some arbitrary V3 exclusive data; it can be anything else.
   // `EXPORT_TYPE` is exclusive to V3 and only in JSON exports.
   if ("originId" in importedData || "EXPORT_TYPE" in importedData) {
-    await importCCv3(pilot, importedData, clearFirst);
+    await importCCv3(pilot, importedData);
   } else {
-    await importCCv2(pilot, importedData, clearFirst);
+    await importCCv2(pilot, importedData);
   }
 }
 
@@ -335,11 +344,7 @@ export async function importCC(
  * Imports packed pilot data from CCv3.
  * Minimum import version: CCv3.0.4
  */
-export async function importCCv3(
-  pilot: LancerPILOT,
-  importedData: PackedPilotWrapper | PackedPilotData,
-  clearFirst = true
-) {
+export async function importCCv3(pilot: LancerPILOT, importedData: PackedPilotWrapper | PackedPilotData) {
   console.log(`${lp} Importing v3 Pilot`, pilot, importedData);
   if (!pilot.is_pilot()) {
     console.error(`${lp} Actor was not a pilot type`, pilot);
@@ -367,11 +372,8 @@ export async function importCCv3(
     }
   }
 
-  if (clearFirst) {
-    await clearPilotEmbeddedDocuments(pilot);
-  }
-
-  hasCreatePermissions();
+  // Check before clearing: a sync that cannot create mechs would leave the pilot stripped
+  if (!hasCreatePermissions()) return;
 
   // Extract data
   try {
@@ -389,8 +391,8 @@ export async function importCCv3(
     const _missingItems: { actor: string; lid: string }[] = [];
 
     // --- Pilot ---
+    const pilotItems: ItemQueue = { actor: pilot, items: [], missing: _missingItems };
     const pilotItemUpdates: any = [];
-    const pilotItemPool = [...pilot.items.contents];
 
     // Get the object by LIDs first or create from scratch using CC data
     const gears: string[] = [];
@@ -403,23 +405,11 @@ export async function importCCv3(
       flatData = (data.loadouts[selectedLoadout].gear ?? []).filter(a => a);
       for (const item of flatData) {
         if (!item) continue;
-        const compendiumItem = (await getOrCreateActorItemByLid(
-          item.id,
-          pilot,
-          pilotItemPool,
-          _missingItems
-        )) as LancerPILOT_GEAR | null;
-        const id =
-          compendiumItem?.id ??
-          (
-            await pilot.createEmbeddedDocuments("Item", [
-              {
-                ...unpackPilotGear(item.data as PackedPilotGearData, _context),
-                type: EntryType.PILOT_GEAR,
-                name: item.data.name,
-              },
-            ])
-          )[0].id;
+        const id = await queueItemByLid(pilotItems, item.id, () => ({
+          ...unpackPilotGear(item.data as PackedPilotGearData, _context),
+          type: EntryType.PILOT_GEAR,
+          name: item.data.name,
+        }));
 
         gears.push(id);
 
@@ -436,23 +426,11 @@ export async function importCCv3(
       flatData = (data.loadouts[selectedLoadout].armor ?? []).filter(a => a);
       for (const item of flatData) {
         if (!item) continue;
-        const compendiumItem = (await getOrCreateActorItemByLid(
-          item.id,
-          pilot,
-          pilotItemPool,
-          _missingItems
-        )) as LancerPILOT_ARMOR | null;
-        const id =
-          compendiumItem?.id ??
-          (
-            await pilot.createEmbeddedDocuments("Item", [
-              {
-                ...unpackPilotArmor(item.data as PackedPilotArmorData, _context),
-                type: EntryType.PILOT_ARMOR,
-                name: item.data.name,
-              },
-            ])
-          )[0].id;
+        const id = await queueItemByLid(pilotItems, item.id, () => ({
+          ...unpackPilotArmor(item.data as PackedPilotArmorData, _context),
+          type: EntryType.PILOT_ARMOR,
+          name: item.data.name,
+        }));
 
         armors.push(id);
 
@@ -469,23 +447,11 @@ export async function importCCv3(
       flatData = (data.loadouts[selectedLoadout].weapons ?? []).filter(a => a);
       for (const item of flatData) {
         if (!item) continue;
-        const compendiumItem = (await getOrCreateActorItemByLid(
-          item.id,
-          pilot,
-          pilotItemPool,
-          _missingItems
-        )) as LancerPILOT_WEAPON | null;
-        const id =
-          compendiumItem?.id ??
-          (
-            await pilot.createEmbeddedDocuments("Item", [
-              {
-                ...unpackPilotWeapon(item.data as PackedPilotWeaponData, _context),
-                type: EntryType.PILOT_WEAPON,
-                name: item.data.name,
-              },
-            ])
-          )[0].id;
+        const id = await queueItemByLid(pilotItems, item.id, () => ({
+          ...unpackPilotWeapon(item.data as PackedPilotWeaponData, _context),
+          type: EntryType.PILOT_WEAPON,
+          name: item.data.name,
+        }));
 
         weapons.push(id);
 
@@ -501,56 +467,30 @@ export async function importCCv3(
 
     // Core Bonuses
     for (const item of data.core_bonuses as PackedCoreBonusData[]) {
-      const compendiumItem = (await getOrCreateActorItemByLid(
-        item.id,
-        pilot,
-        pilotItemPool,
-        _missingItems
-      )) as LancerCORE_BONUS | null;
-      if (!compendiumItem) {
-        await pilot.createEmbeddedDocuments("Item", [
-          {
-            ...unpackCoreBonus(item, _context),
-            type: EntryType.CORE_BONUS,
-            name: item.name,
-          },
-        ]);
-      }
+      await queueItemByLid(pilotItems, item.id, () => ({
+        ...unpackCoreBonus(item, _context),
+        type: EntryType.CORE_BONUS,
+        name: item.name,
+      }));
     }
 
     // Skills
     for (const item of data.skills) {
       if ("custom" in item && item.custom) {
-        await pilot.createEmbeddedDocuments("Item", [
-          {
-            type: EntryType.SKILL,
-            name: item.id ?? "Custom Skill",
-            system: <any>{
-              rank: item.rank,
-              description: item.custom_desc || item.custom_detail || "",
-            },
+        queueItem(pilotItems, {
+          type: EntryType.SKILL,
+          name: item.id ?? "Custom Skill",
+          system: <any>{
+            rank: item.rank,
+            description: item.custom_desc || item.custom_detail || "",
           },
-        ]);
+        });
       } else if ("data" in item) {
-        const compendiumItem = (await getOrCreateActorItemByLid(
-          item.id,
-          pilot,
-          pilotItemPool,
-          _missingItems
-        )) as LancerSKILL | null;
-        let id = compendiumItem?.id;
-        if (!compendiumItem) {
-          const ccData = unpackSkill(item.data, _context);
-          id = (
-            await pilot.createEmbeddedDocuments("Item", [
-              {
-                ...ccData,
-                type: EntryType.SKILL,
-                name: item.data.name,
-              },
-            ])
-          )[0].id;
-        }
+        const id = await queueItemByLid(pilotItems, item.id, () => ({
+          ...unpackSkill(item.data, _context),
+          type: EntryType.SKILL,
+          name: item.data.name,
+        }));
 
         pilotItemUpdates.push({
           _id: id,
@@ -563,25 +503,11 @@ export async function importCCv3(
 
     // Talents
     for (const item of data.talents) {
-      const compendiumItem = (await getOrCreateActorItemByLid(
-        item.id,
-        pilot,
-        pilotItemPool,
-        _missingItems
-      )) as LancerTALENT | null;
-      let id = compendiumItem?.id;
-      if (!compendiumItem) {
-        const ccData = unpackTalent(item.data, _context);
-        id = (
-          await pilot.createEmbeddedDocuments("Item", [
-            {
-              ...ccData,
-              type: EntryType.TALENT,
-              name: item.data.name,
-            },
-          ])
-        )[0].id;
-      }
+      const id = await queueItemByLid(pilotItems, item.id, () => ({
+        ...unpackTalent(item.data, _context),
+        type: EntryType.TALENT,
+        name: item.data.name,
+      }));
 
       pilotItemUpdates.push({
         _id: id,
@@ -591,28 +517,51 @@ export async function importCCv3(
       });
     }
 
-    // Bonds
-    if (data.bond?.bondId) {
-      const item = data.bond;
-      let bond = (await getOrCreateActorItemByLid(
-        item.bondId,
-        pilot,
-        pilotItemPool,
-        _missingItems
-      )) as LancerBOND | null;
-      if (!bond) {
-        bond = (
-          await pilot.createEmbeddedDocuments("Item", [
-            {
-              ...unpackBond(item.data),
-              type: EntryType.BOND,
-              name: item.data.name,
-            },
-          ])
-        )[0] as LancerBOND;
-      }
+    // Bonds: powers are set below, once the bond item exists
+    const packedBond = data.bond?.bondId ? data.bond : null;
+    const bondId = packedBond
+      ? await queueItemByLid(pilotItems, packedBond.bondId, () => ({
+          ...unpackBond(packedBond.data),
+          type: EntryType.BOND,
+          name: packedBond.data.name,
+        }))
+      : null;
 
-      // Update powers
+    // Licenses
+    for (const item of data.licenses) {
+      const lid = EntryTypeLidPrefix(EntryType.LICENSE) + item.id;
+      const id = await queueItemByLid(pilotItems, lid, () => ({
+        ...unpackLicense(item.stub.name, lid, item.stub.source, _context),
+        type: EntryType.LICENSE,
+        name: item.stub.name,
+      }));
+
+      pilotItemUpdates.push({
+        _id: id,
+        system: {
+          curr_rank: item.rank,
+        },
+      });
+    }
+
+    // Reserves
+    for (const item of data.reserves) {
+      await queueItemByLid(pilotItems, item.id, () => ({
+        ...unpackReserve(item, _context),
+        type: EntryType.RESERVE,
+        name: item.name,
+      }));
+    }
+
+    // Clear only now, with all new data built: an error above must leave the old items in place
+    await clearItems(pilot);
+    // Create all pilot items in one call, then apply their Comp/Con state
+    await flushItems(pilotItems);
+    await pilot.updateEmbeddedDocuments("Item", pilotItemUpdates);
+
+    // Update bond powers
+    const bond = bondId ? (pilot.items.get(bondId) as LancerBOND | undefined) : undefined;
+    if (bond) {
       const collectCompendiumPowers = async () => {
         // Build a map of collected powers from all compendiums
         const compendiumPacks = game.packs.get(get_pack_id(EntryType.BOND));
@@ -669,65 +618,6 @@ export async function importCCv3(
       });
     }
 
-    // Licenses
-    for (const item of data.licenses) {
-      const lid = EntryTypeLidPrefix(EntryType.LICENSE) + item.id;
-      const compendiumItem = (await getOrCreateActorItemByLid(
-        lid,
-        pilot,
-        pilotItemPool,
-        _missingItems
-      )) as LancerLICENSE | null;
-      let id = compendiumItem?.id;
-      if (!compendiumItem) {
-        const ccData = unpackLicense(item.stub.name, lid, item.stub.source, _context);
-        id = (
-          await pilot.createEmbeddedDocuments("Item", [
-            {
-              ...ccData,
-              type: EntryType.LICENSE,
-              name: item.stub.name,
-            },
-          ])
-        )[0].id;
-      }
-
-      pilotItemUpdates.push({
-        _id: id,
-        system: {
-          curr_rank: item.rank,
-        },
-      });
-    }
-
-    // Reserves
-    for (const item of data.reserves) {
-      const compendiumItem = (await getOrCreateActorItemByLid(
-        item.id,
-        pilot,
-        pilotItemPool,
-        _missingItems
-      )) as LancerRESERVE | null;
-      if (!compendiumItem) {
-        await pilot.createEmbeddedDocuments("Item", [
-          {
-            ...unpackReserve(item, _context),
-            type: EntryType.RESERVE,
-            name: item.name,
-          },
-        ]);
-      }
-    }
-
-    // Update all items
-    await pilot.updateEmbeddedDocuments("Item", pilotItemUpdates);
-
-    // Delete all old items of certain types when done
-    const remove = pilotItemPool.filter(x =>
-      [EntryType.TALENT, EntryType.SKILL, EntryType.CORE_BONUS].includes(x.type! as EntryType)
-    );
-    await pilot._safeDeleteDescendant("Item", remove);
-
     // Perform base pilot update
     await updatePilot(pilot, data, armors, gears, weapons);
 
@@ -756,11 +646,11 @@ export async function importCCv3(
 
     for (const importedMech of data.mechs) {
       // Find the existing mech, or create one as necessary
-      let mech = game.actors!.find((m: LancerActor) => m.is_mech() && m.system.lid == importedMech.id) as LancerMECH;
-      if (!mech) {
-        const newMech = await createNewMech(importedMech);
-        if (newMech) mech = newMech;
-      }
+      let mech = game.actors!.find((m: LancerActor) => m.is_mech() && m.system.lid == importedMech.id) as
+        | LancerMECH
+        | undefined;
+      if (!mech) mech = await createNewMech(importedMech);
+      if (!mech) continue; // createNewMech already warned
       if (!mech.canUserModify(game.user!, "update")) {
         ui.notifications!.warn(
           `Could not import mech '${importedMech.name}' as you lack the permission to update the actor. Please ask your GM for assistance.`,
@@ -770,51 +660,27 @@ export async function importCCv3(
         continue;
       }
 
-      const mechItemPool = [...mech.items.contents];
+      const mechItems: ItemQueue = { actor: mech, items: [], missing: _missingItems };
       const mechItemUpdates: any = [];
       const loadout = importedMech.loadouts[importedMech.active_loadout_index];
       const populatedMounts: SourceData.Mech["loadout"]["weapon_mounts"] = [];
       const populatedSystems: string[] = [];
 
       // Mech Frame
-      const compendiumFrame = (await getOrCreateActorItemByLid(
-        importedMech.frame,
-        mech,
-        mechItemPool,
-        _missingItems
-      )) as LancerFRAME | null;
-      if (!compendiumFrame) {
-        await mech.createEmbeddedDocuments("Item", [
-          {
-            ...unpackFrame(importedMech.frameData, _context),
-            type: EntryType.FRAME,
-            name: importedMech.frameData.name,
-          },
-        ]);
-      }
+      const frameId = await queueItemByLid(mechItems, importedMech.frame, () => ({
+        ...unpackFrame(importedMech.frameData, _context),
+        type: EntryType.FRAME,
+        name: importedMech.frameData.name,
+      }));
 
       // Mech Systems
       const flatSystems = [...loadout.integratedSystems, ...loadout.systems];
       for (const item of flatSystems) {
-        const compendiumItem = (await getOrCreateActorItemByLid(
-          item.data.id,
-          mech,
-          mechItemPool,
-          _missingItems
-        )) as LancerMECH_SYSTEM | null;
-        let id = compendiumItem?.id;
-        if (!compendiumItem || !id) {
-          const ccData = unpackMechSystem(item.data, _context);
-          id = (
-            await mech.createEmbeddedDocuments("Item", [
-              {
-                ...ccData,
-                type: EntryType.MECH_SYSTEM,
-                name: item.data.name,
-              } as LancerMECH_SYSTEM,
-            ])
-          )[0].id;
-        }
+        const id = await queueItemByLid(mechItems, item.data.id, () => ({
+          ...unpackMechSystem(item.data, _context),
+          type: EntryType.MECH_SYSTEM,
+          name: item.data.name,
+        }));
 
         populatedSystems.push(id);
 
@@ -853,27 +719,13 @@ export async function importCCv3(
 
       for (const mount of flatMounts) {
         const populatedSlots: (typeof populatedMounts)[0]["slots"] = [];
-        // Helper that creates a weapon and maybe its mod and attaches it to the mech
+        // Helper that queues a weapon and maybe its mod for the mech
         const processMechWeapon = async (weaponSlot: PackedMechWeaponSaveData & PackedMechWeaponSaveWrapper) => {
-          const weapon = (await getOrCreateActorItemByLid(
-            weaponSlot.id,
-            mech,
-            mechItemPool,
-            _missingItems
-          )) as LancerMECH_WEAPON | null;
-          let weaponId = weapon?.id;
-          if (!weapon) {
-            const ccData = unpackMechWeapon(weaponSlot.data, _context);
-            weaponId = (
-              await mech.createEmbeddedDocuments("Item", [
-                {
-                  ...ccData,
-                  type: EntryType.MECH_WEAPON,
-                  name: weaponSlot.data.name,
-                },
-              ])
-            )[0].id;
-          }
+          const weaponId = await queueItemByLid(mechItems, weaponSlot.id, () => ({
+            ...unpackMechWeapon(weaponSlot.data, _context),
+            type: EntryType.MECH_WEAPON,
+            name: weaponSlot.data.name,
+          }));
 
           mechItemUpdates.push({
             _id: weaponId,
@@ -887,49 +739,35 @@ export async function importCCv3(
             },
           });
 
-          let mod: LancerWEAPON_MOD | null = null;
-          let modId: string | null | undefined = null;
+          let modId: string | null = null;
           if (weaponSlot.mod) {
-            mod = (await getOrCreateActorItemByLid(
-              weaponSlot.mod.id,
-              mech,
-              mechItemPool,
-              _missingItems
-            )) as LancerWEAPON_MOD | null;
-            modId = mod?.id;
-            if (!mod) {
-              const ccData = unpackWeaponMod(weaponSlot.mod.data, _context);
-              modId = (
-                await mech.createEmbeddedDocuments("Item", [
-                  {
-                    ...ccData,
-                    type: EntryType.WEAPON_MOD,
-                    name: weaponSlot.mod.data.name,
-                  },
-                ])
-              )[0].id;
-            }
+            const mod = weaponSlot.mod;
+            modId = await queueItemByLid(mechItems, mod.id, () => ({
+              ...unpackWeaponMod(mod.data, _context),
+              type: EntryType.WEAPON_MOD,
+              name: mod.data.name,
+            }));
 
             mechItemUpdates.push({
               _id: modId,
               system: {
                 uses: {
-                  value: Math.max(0, (weaponSlot.mod.maxUses ?? 0) - (weaponSlot.mod.currentUses ?? 0)),
-                  max: weaponSlot.mod.maxUses,
+                  value: Math.max(0, (mod.maxUses ?? 0) - (mod.currentUses ?? 0)),
+                  max: mod.maxUses,
                 } as const,
               },
             });
           }
 
-          return { weapon, weaponId, mod, modId };
+          return { weaponId, modId };
         };
 
         for (const slot of mount.slots) {
           if (!slot.weapon) continue;
           const { weaponId, modId } = await processMechWeapon(slot.weapon);
           populatedSlots.push({
-            mod: modId ?? null,
-            weapon: weaponId ?? null,
+            mod: modId,
+            weapon: weaponId,
             size: slot.size,
           });
         }
@@ -938,8 +776,8 @@ export async function importCCv3(
           if (!extraSlot.weapon) continue;
           const { weaponId, modId } = await processMechWeapon(extraSlot.weapon);
           populatedSlots.push({
-            mod: modId ?? null,
-            weapon: weaponId ?? null,
+            mod: modId,
+            weapon: weaponId,
             size: extraSlot.size,
           });
         }
@@ -951,15 +789,23 @@ export async function importCCv3(
         });
       }
 
-      // Update all items
+      // Clear only now, with all new data built: an error above must leave the old items in place
+      await clearItems(mech);
+      // Create all mech items in one call, then apply their Comp/Con state
+      await flushItems(mechItems);
       await mech.updateEmbeddedDocuments("Item", mechItemUpdates);
 
       // Perform base mech update
-      await updateMech(mech, pilot, importedMech, ownershipLevel, populatedMounts, populatedSystems, compendiumFrame);
+      const frame = mech.items.get(frameId) as LancerFRAME | undefined;
+      await updateMech(mech, pilot, importedMech, ownershipLevel, populatedMounts, populatedSystems, frame);
 
       // Try to use CC's starred mech otherwise set the first one as active.
       if (!activeMechUuid) activeMechUuid = mech.uuid;
       else if (data.favorite_mech === mech.system.lid) activeMechUuid = mech.uuid;
+    }
+    // Linked mechs no longer in Comp/Con are emptied, as before. Imported ones were cleared right before their flush.
+    for (const m of pilotAndMechs(pilot)) {
+      if (m.is_mech() && !data.mechs.some(im => im.id == m.system.lid)) await clearItems(m);
     }
 
     // Update active mech and last imported timestamp
@@ -981,7 +827,7 @@ export async function importCCv3(
 }
 
 // Imports packed pilot data, from either a vault id or gist id
-export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData, clearFirst = true) {
+export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData) {
   const coreVersion = game.settings.get(game.system.id, LANCER.setting_core_data);
   if (!coreVersion) {
     ui.notifications!.warn(
@@ -992,13 +838,9 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData, clea
   }
   console.log(`${lp} Importing v2 Pilot`, pilot, data);
   if (!pilot.is_pilot() || !data) return;
-  if (clearFirst) {
-    await pilot.deleteEmbeddedDocuments("Item", Array.from(pilot.items.keys()));
-    let existing_mechs = game.actors?.filter(x => x.is_mech() && x.system.pilot?.value == pilot) ?? [];
-    for (let m of existing_mechs) {
-      await m.deleteEmbeddedDocuments("Item", Array.from(m.items.keys()));
-    }
-  }
+  if (!hasCreatePermissions()) return;
+  // This importer creates items as it goes, so old ones are deleted only at the end: an error keeps them
+  const staleItems: StaleItems = pilotAndMechs(pilot).map(staleItemsOf);
 
   // Immediately fix the name, so deployables get named properly
   await pilot.update({
@@ -1007,26 +849,7 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData, clea
 
   try {
     let unitFolder = pilot.folder;
-    let permission = foundry.utils.duplicate(pilot.ownership);
-
-    // Check whether players are allowed to create Actors
-    const canCreate = game.user?.can("ACTOR_CREATE");
-    const gmsOnline = game.users?.some(u => u.isGM && u.active);
-    if (!canCreate && !gmsOnline) {
-      new foundry.applications.api.DialogV2({
-        window: { title: `Cannot Create Actors`, icon: "fas fa-triangle-exclamation" },
-        content: `<p>You are not permitted to create actors and no GM's are online, so sync will not produce any new mechs or deployables.</p>
-        <p>Your GM can allow Players/Trusted Players to create actors in Settings->Configure Permissions.</p>`,
-        buttons: [
-          {
-            action: "close",
-            icon: "fas fa-check",
-            label: "Close",
-            default: true,
-          },
-        ],
-      }).render(true);
-    }
+    let permission = { ...pilot.ownership };
 
     // Keep track of which actors and items could not be found/created
     const missingActors: { name: string; lid: string }[] = [];
@@ -1038,20 +861,14 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData, clea
     let populatedWeapons: string[] = [];
     let bond: LancerBOND | null = null;
     if (data.loadout) {
-      // Make a helper to get (a unique copy of) a given lid item, importing if necessary
-      let pilotItemPool = [...pilot.items.contents];
+      // Make a helper to import a copy of a given lid item
       const getPilotItemByLid = async (lid: string) => {
-        const existingItem = pilotItemPool.findSplice(i => (i as any).system.lid == lid);
-        if (existingItem) {
-          return existingItem;
-        } else {
-          let fromCompendium = (await fromLid(lid)) as LancerItem | null;
-          if (!fromCompendium) {
-            missingItems.push({ actor: pilot.name, lid });
-            return;
-          }
-          return (await insinuate([fromCompendium], pilot!))[0];
+        let fromCompendium = (await fromLid(lid)) as LancerItem | null;
+        if (!fromCompendium) {
+          missingItems.push({ actor: pilot.name, lid });
+          return;
         }
+        return (await insinuate([fromCompendium], pilot!))[0];
       };
       let itemUpdates: any = [];
 
@@ -1084,18 +901,18 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData, clea
 
       // Do core bonuses
       for (let coreBonus of data.core_bonuses) {
-        (await getPilotItemByLid(coreBonus)) as LancerCORE_BONUS | null;
+        // CCv3 data may hold the full core bonus instead of its id
+        await getPilotItemByLid(typeof coreBonus === "string" ? coreBonus : coreBonus.id);
       }
 
       // Do skills
       for (let skill of data.skills) {
-        if (skill.custom) {
-          pilot.createEmbeddedDocuments("Item", [
+        if ("custom" in skill && skill.custom) {
+          await pilot.createEmbeddedDocuments("Item", [
             {
               type: EntryType.SKILL,
               name: skill.id ?? "Custom Skill",
-              "system.rank": skill.rank,
-              "system.description": skill.custom_desc || skill.custom_detail || "",
+              system: { curr_rank: skill.rank, description: skill.custom_desc || skill.custom_detail || "" },
             },
           ]);
         } else {
@@ -1183,22 +1000,11 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData, clea
 
       // Do reserves
       for (let reserve of data.reserves) {
-        let _r = (await getOrCreateActorItemByLid(
-          reserve.id,
-          pilot,
-          pilotItemPool,
-          missingItems
-        )) as LancerRESERVE | null;
+        await getPilotItemByLid(reserve.id);
       }
 
       // Update all items
       await pilot.updateEmbeddedDocuments("Item", itemUpdates);
-
-      // Delete all old items of certain types when done
-      let toDelete = pilotItemPool.filter(x =>
-        [EntryType.TALENT, EntryType.SKILL, EntryType.CORE_BONUS].includes(x.type! as EntryType)
-      );
-      await pilot._safeDeleteDescendant("Item", toDelete);
     }
 
     // Perform base pilot update
@@ -1260,10 +1066,12 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData, clea
     });
 
     // Iterate over mechs
-    let activeMechUuid = "";
+    let activeMechUuid: string | null = null;
     for (const cloudMech of data.mechs) {
       // Find the existing mech, or create one as necessary
-      let mech = game.actors!.find((m): m is LancerMECH => m.is_mech() && m.system.lid == cloudMech.id);
+      let mech = game.actors!.find((m: LancerActor) => m.is_mech() && m.system.lid == cloudMech.id) as
+        | LancerMECH
+        | undefined;
       if (!mech) {
         if (!game.user?.can("ACTOR_CREATE")) {
           ui.notifications!.warn(
@@ -1274,7 +1082,7 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData, clea
           continue;
         }
 
-        mech = await LancerActor.create({
+        mech = (await LancerActor.create({
           name: cloudMech.name,
           type: EntryType.MECH,
           folder: unitFolder?.id,
@@ -1282,7 +1090,7 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData, clea
           system: {
             pilot: pilot.uuid,
           },
-        });
+        })) as LancerMECH;
       }
       if (!mech.canUserModify(game.user!, "update")) {
         ui.notifications!.warn(
@@ -1293,20 +1101,16 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData, clea
         continue;
       }
 
-      // Make a helper to get (a unique copy of) a given lid item, importing if necessary
-      let mechItemPool = [...mech.items.contents];
+      staleItems.push(staleItemsOf(mech));
+
+      // Make a helper to import a copy of a given lid item
       const getMechItemByLid = async (lid: string) => {
-        let foundItem = mechItemPool.findSplice(i => (i as any).system.lid == lid);
-        if (foundItem) {
-          return foundItem;
-        } else {
-          let fromCompendium = (await fromLid(lid)) as LancerItem | null;
-          if (!fromCompendium) {
-            missingItems.push({ actor: mech.name, lid });
-            return;
-          }
-          return (await insinuate([fromCompendium], mech!))[0];
+        let fromCompendium = (await fromLid(lid)) as LancerItem | null;
+        if (!fromCompendium) {
+          missingItems.push({ actor: mech.name, lid });
+          return;
         }
+        return (await insinuate([fromCompendium], mech!))[0];
       };
 
       // Do our preliminary loadout buildup
@@ -1498,6 +1302,7 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData, clea
       "system.active_mech": activeMechUuid,
       "system.last_cloud_update": new Date().toISOString(),
     });
+    await deleteStaleItems(staleItems);
     pilot.effectHelper.propagateEffects(true);
 
     // Reset curr data and render all

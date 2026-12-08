@@ -1,3 +1,5 @@
+import type { DeepPartial } from "fvtt-types/utils";
+import type { SourceData } from "../../source-template";
 import { EntryType, ReserveType } from "../../enums";
 import { restrict_enum } from "../../helpers/commons";
 import type { BaseData } from "../../base-data";
@@ -15,11 +17,11 @@ import fields = foundry.data.fields;
 const defineReserveModelSchema = () => {
   return {
     consumable: new fields.BooleanField(),
-    label: new fields.StringField(),
+    label: new fields.StringField({ initial: "" }),
     // resource_name, resource_note, and resource_cost are in the lancer-data spec but not used currently
-    // resource_name: new fields.StringField(),
-    // resource_note: new fields.StringField(),
-    // resource_cost: new fields.StringField(),
+    // resource_name: new fields.StringField({ initial: "" }),
+    // resource_note: new fields.StringField({ initial: "" }),
+    // resource_cost: new fields.StringField({ initial: "" }),
     // type: new fields.StringField({ choices: Object.values(ReserveType), initial: ReserveType.Tactical }),
     type: new fields.StringField({ initial: ReserveType.Tactical }), // ^ Strictness here isn't really super useful
     used: new fields.BooleanField(),
@@ -45,8 +47,7 @@ export function unpackReserve(
 ): {
   name: string;
   type: EntryType.RESERVE;
-  // TODO(LukeAbby): Should specifically be reserve's `CreateData`.
-  system: Item.CreateData;
+  system: DeepPartial<SourceData.Reserve>;
 } {
   return {
     name: data.name ?? data.label ?? "Unnamed Reserve",

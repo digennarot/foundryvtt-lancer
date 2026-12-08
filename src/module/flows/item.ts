@@ -48,7 +48,7 @@ export async function beginItemChatFlow(item: LancerItem, data: any) {
   } else if (item.is_pilot_gear()) {
     const flow = new SimpleTextFlow(item, {
       title: item.name!,
-      description: item.system.description,
+      description: item.system.description ?? undefined,
       tags: item.system.tags,
     });
     return await flow.begin();

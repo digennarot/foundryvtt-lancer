@@ -2,6 +2,7 @@ import type { AccDiffHudPlugin, AccDiffHudPluginData } from "./plugin";
 import type { AccDiffHudData, AccDiffHudTarget } from "./index";
 import type { LancerActor } from "../../actor/lancer-actor";
 import type { LancerToken } from "../../token";
+import type { LancerItem } from "../../item/lancer-item";
 
 // this is an example of a case implemented without defining a full class
 function adjacentSpotter(actor: LancerActor): boolean {
@@ -21,11 +22,13 @@ function adjacentSpotter(actor: LancerActor): boolean {
   );
 
   const spotters: Set<LancerToken> = canvas.tokens!.quadtree!.getObjects(aabb, {
-    collisionTest: (o: QuadtreeObject<LancerToken>) => {
+    collisionTest: (o: foundry.canvas.geometry.Quadtree.Object<LancerToken>) => {
       if (!o.t.actor?.is_mech() || o.t === token) return false;
-      if (!o.t.actor.system.pilot?.value?.itemTypes.talent.some(t => t.system.lid === "t_spotter")) return false;
+      if (!o.t.actor.system.pilot?.value?.itemTypes.talent.some((t: LancerItem) => t.system.lid === "t_spotter"))
+        return false;
       const house_guard: boolean =
-        o.t.actor.system.pilot?.value?.itemTypes.talent.some(t => t.system.lid === "t_house_guard") ?? false;
+        o.t.actor.system.pilot?.value?.itemTypes.talent.some((t: LancerItem) => t.system.lid === "t_house_guard") ??
+        false;
       const range = (house_guard ? 2 : 1) + 0.1;
       return o.t.document.computeRange(token.document) <= range;
     },

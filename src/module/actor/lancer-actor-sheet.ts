@@ -15,7 +15,6 @@ import {
   type ResolvedDropData,
   handleDocDropping,
 } from "../helpers/dragdrop";
-// import { addExportButton } from "../helpers/io";
 import {
   handleContextMenus,
   handleCounterInteraction,
@@ -118,7 +117,6 @@ export class LancerActorSheet<T extends LancerActorType> extends foundry.appv1.s
     handlePopoutTextEditor(root, this.actor);
 
     // Add export button.
-    // addExportButton(this.object, html);
 
     // Add root dropping
     handleDocDropping(
@@ -164,7 +162,7 @@ export class LancerActorSheet<T extends LancerActorType> extends foundry.appv1.s
       if (flowSubtype) {
         data = {
           lancerType: this.actor.type as EntryType,
-          uuid: this.actor.uuid,
+          uuid: this.actor.uuid!,
           flowType,
           flowSubtype,
           args: flowArgs,
@@ -176,7 +174,7 @@ export class LancerActorSheet<T extends LancerActorType> extends foundry.appv1.s
       if (!statPath) throw Error("No stat path found!");
       data = {
         lancerType: this.actor.type as EntryType,
-        uuid: this.actor.uuid,
+        uuid: this.actor.uuid!,
         flowType: DroppableFlowType.STAT,
         args: { statPath },
       };
@@ -308,7 +306,8 @@ export class LancerActorSheet<T extends LancerActorType> extends foundry.appv1.s
   _renderQuickRollBar(html: JQuery) {
     const q = this.quickRoll;
     const nets = [-2, -1, 0, 1, 2];
-    const bar = $(`<div class="lancer-quick-roll flexrow" style="flex:0 0 auto;align-items:center;gap:4px;padding:2px 4px">
+    const bar =
+      $(`<div class="lancer-quick-roll flexrow" style="flex:0 0 auto;align-items:center;gap:4px;padding:2px 4px">
       <span data-tooltip="Click: HUD prefilled. Shift+Click: roll now with 0 Acc/Diff">Acc/Diff</span>
       ${nets.map(n => `<button type="button" data-net="${n}" aria-pressed="${n === q.net}" style="flex:0 0 2.5em${n === q.net ? ";font-weight:bold;outline:1px solid" : ""}">${n > 0 ? "+" : ""}${n}</button>`).join("")}
       <label><input type="checkbox" data-quick="consumeLockOn" ${q.consumeLockOn ? "checked" : ""}> Lock On</label>

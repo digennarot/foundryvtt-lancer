@@ -17,11 +17,11 @@ const defineTalentModelSchema = () => {
   return {
     curr_rank: new fields.NumberField({ nullable: false, initial: 1, min: 1, max: 3 }),
     description: new fields.HTMLField(),
-    terse: new fields.StringField(),
+    terse: new fields.StringField({ initial: "" }),
 
     ranks: new fields.ArrayField(
       new fields.SchemaField({
-        name: new fields.StringField(),
+        name: new fields.StringField({ initial: "" }),
         description: new fields.HTMLField(),
         exclusive: new fields.BooleanField({ initial: false }),
         actions: new fields.ArrayField(new ActionField()),
@@ -68,7 +68,7 @@ export function unpackTalent(
         counters: r.counters?.map(unpackCounter) ?? [],
         deployables: r.deployables?.map(d => unpackDeployable(d, context)) ?? [],
         description: r.description,
-        exclusive: r.exclusive,
+        exclusive: r.exclusive ?? false,
         integrated: r.integrated!,
         name: r.name,
         synergies: r.synergies?.map(unpackSynergy) ?? [],

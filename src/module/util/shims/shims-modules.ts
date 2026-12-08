@@ -25,5 +25,16 @@ declare module "@massif/lancer-data" {
   const weapons: any;
 }
 
-// TODO: remove this when v10 types
-declare function fromUuidSync(uuid: string): foundry.abstract.Document<any, any> | null;
+// The other massif content packs (long-rim, wallflower, ...) ship no types; lcps.ts casts them to NpmLancerData
+declare module "@massif/*-data";
+
+// shortcut: fvtt-types is built against TypeScript 6, whose lib has Intl.DurationFormat; TS 5.9 lacks it. Delete when on TS 6.
+declare namespace Intl {
+  interface DurationFormatOptions {
+    style?: "long" | "short" | "narrow" | "digital";
+  }
+  class DurationFormat {
+    constructor(locales?: string | string[], options?: DurationFormatOptions);
+    format(duration: Record<string, number>): string;
+  }
+}

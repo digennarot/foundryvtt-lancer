@@ -12,7 +12,7 @@ import fields = foundry.data.fields;
 
 const defineNpcClassModelSchema = () => {
   return {
-    role: new fields.StringField(),
+    role: new fields.StringField({ initial: "" }),
     flavor: new fields.HTMLField(),
     tactics: new fields.HTMLField(),
     base_features: new fields.SetField(new LIDField()),
@@ -90,7 +90,8 @@ export function unpackNpcClass(
       tactics: data.info.tactics,
       base_features: data.base_features as any,
       optional_features: data.optional_features as any,
-      base_stats: convertNpcStats(data.stats),
+      // Stat blocks may be partial here; the field fills missing stats with their defaults when cleaned
+      base_stats: convertNpcStats(data.stats) as SourceData.NpcClass["base_stats"],
     },
   };
 }

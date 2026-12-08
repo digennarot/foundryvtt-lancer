@@ -50,7 +50,7 @@ export class WeaponRangeTemplate extends foundry.canvas.placeables.MeasuredTempl
     if (!canvas.ready) return null;
     const dist = val;
     if (isNaN(dist)) return null;
-    const square: boolean = canvas.grid?.isSquare;
+    const square = !!canvas.grid?.isSquare;
     const grid_distance = (canvas.scene?.dimensions as Partial<Canvas.Dimensions> | undefined)?.distance ?? 1;
 
     let shape: "cone" | "ray" | "circle";
@@ -94,7 +94,8 @@ export class WeaponRangeTemplate extends foundry.canvas.placeables.MeasuredTempl
     const cls = getDocumentClass("MeasuredTemplate");
     const template = new cls(templateData as any, { parent: canvas.scene ?? undefined });
     const object = new this(template);
-    object.actorSheet = creator?.actor?.sheet ?? undefined;
+    // Lancer actor sheets are AppV1
+    object.actorSheet = (creator?.actor?.sheet ?? undefined) as FormApplication | undefined;
     return object;
   }
 
@@ -155,7 +156,8 @@ export class WeaponRangeTemplate extends foundry.canvas.placeables.MeasuredTempl
         canvas.stage?.off("mousedown", handlers.lc);
         canvas.app!.view.oncontextmenu = null;
         canvas.app!.view.onwheel = null;
-        initialLayer?.activate();
+        // canvas.activeLayer is always an InteractionLayer
+        (initialLayer as foundry.canvas.layers.InteractionLayer | null)?.activate();
         if (do_reject) reject(new Error("Template creation cancelled"));
       };
 
@@ -167,7 +169,7 @@ export class WeaponRangeTemplate extends foundry.canvas.placeables.MeasuredTempl
           destination = this.snapToToken(event.getLocalPosition(this.layer));
           const token = this.document.flags[game.system.id]?.burstToken;
           if (token) {
-            const ignore = this.document.flags[game.system.id].ignore.tokens;
+            const ignore = this.document.flags[game.system.id]?.ignore?.tokens ?? [];
             ignore.push(token);
             this.document.updateSource({
               [`flags.${game.system.id}.ignore.tokens`]: ignore,
@@ -175,9 +177,11 @@ export class WeaponRangeTemplate extends foundry.canvas.placeables.MeasuredTempl
           }
         }
         this.document.updateSource(destination);
-        const template: MeasuredTemplateDocument | undefined = (
-          await canvas.scene!.createEmbeddedDocuments("MeasuredTemplate", [this.document.toObject()])
-        )?.shift() as any;
+        const template: MeasuredTemplateDocument | undefined =
+          // shortcut: MeasuredTemplate is deprecated in v14 and gone from the v14 types; port to Regions before v16
+          (
+            await (canvas.scene as any).createEmbeddedDocuments("MeasuredTemplate", [this.document.toObject()])
+          )?.shift() as any;
         if (template === undefined) {
           reject(new Error("Template creation failed"));
           return;
@@ -228,6 +232,8 @@ export class WeaponRangeTemplate extends foundry.canvas.placeables.MeasuredTempl
    * the template for bursts.
    */
   private snapToToken({ x, y }: { x: number; y: number }): { x: number; y: number } {
+    // Every grid class has the same measurePath; the union of them types its waypoints as never
+    const grid = canvas.grid as foundry.grid.SquareGrid;
     const token = canvas
       .tokens!.placeables.filter(t => {
         // test if cursor is inside token
@@ -240,7 +246,7 @@ export class WeaponRangeTemplate extends foundry.canvas.placeables.MeasuredTempl
         if (
           r === null ||
           r === undefined ||
-          canvas.grid!.measurePath([{ x, y }, t.center]) < canvas.grid!.measurePath([{ x, y }, r.center])
+          grid.measurePath([{ x, y }, t.center], {}).distance < grid.measurePath([{ x, y }, r.center], {}).distance
         )
           return t;
         else return r;

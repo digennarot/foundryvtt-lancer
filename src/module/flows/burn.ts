@@ -79,11 +79,13 @@ async function rollBurnCheck(state: FlowState<LancerFlowState.BurnCheckData>): P
   const rollFlow = new StatRollFlow(state.actor, { title: "BURN :: ENG", path: "system.eng" });
   const success = await rollFlow.begin();
   state.data.check_total = rollFlow.state.data?.result?.roll.total;
-  if (game.dice3d) {
+  // Dice So Nice adds game.dice3d
+  const dice3d = (game as { dice3d?: { waitFor3DAnimationByMessageID(id: string): Promise<boolean> } }).dice3d;
+  if (dice3d) {
     // Get the newest message
     const msg = game.messages?.contents[game.messages?.contents.length - 1];
     // Wait for the DSN animation to finish
-    if (msg) await game.dice3d.waitFor3DAnimationByMessageID(msg.id);
+    if (msg) await dice3d.waitFor3DAnimationByMessageID(msg.id);
   }
   return success && state.data.check_total !== undefined && state.data.check_total !== null;
 }

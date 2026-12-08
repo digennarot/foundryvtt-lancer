@@ -38,7 +38,6 @@ export class AutomationConfig extends HandlebarsApplicationMixin(ApplicationV2<{
   };
 
   async _prepareContext(opts: DeepPartial<RenderOptions>): Promise<{}> {
-    super._prepareContext;
     const config = game.settings.get(game.system.id, LANCER.setting_automation);
     const blank = new AutomationOptions();
     Object.keys(blank).forEach(k => ((<any>blank)[k] = false));

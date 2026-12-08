@@ -393,7 +393,7 @@ export function overchargeButton(actor: LancerMECH, overcharge_path: string, opt
   let index = resolveHelperDotpath(options, overcharge_path) as number;
   index = Math.max(0, Math.min(sequence.length - 1, index));
   let overchargeValue = sequence[index];
-  let flowButton = _basicFlowButton(actor.uuid, "Overcharge");
+  let flowButton = _basicFlowButton(actor.uuid!, "Overcharge");
   return `
     <div class="flexcol card clipped">
       <div class="lancer-header lancer-primary clipped-top flexrow">

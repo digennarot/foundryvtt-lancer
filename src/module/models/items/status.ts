@@ -9,7 +9,7 @@ import { template_universal_item } from "./shared";
 
 import fields = foundry.data.fields;
 
-type ActiveEffectData = ActiveEffect.InitializedData;
+type ActiveEffectData = ActiveEffect.CreateData;
 
 const defineStatusModelSchema = () => {
   return {
@@ -51,14 +51,16 @@ export function generateStunnedEffect({ name = "Stunned", description = "" }): P
   return {
     name,
     description,
-    changes: [
-      {
-        key: "system.evasion",
-        mode: CONST.ACTIVE_EFFECT_MODES.OVERRIDE,
-        priority: null,
-        value: "5",
-      },
-    ],
+    system: {
+      changes: [
+        {
+          key: "system.evasion",
+          type: "override",
+          priority: null,
+          value: "5",
+        },
+      ],
+    },
   };
 }
 

@@ -34,9 +34,7 @@ export class LancerTokenDocument extends TokenDocument {
   }
 
   protected override _preCreate(
-    data: TokenDocument.CreateData,
-    options: TokenDocument.Database.PreCreateOptions,
-    user: User.Implementation
+    ...[data, options, user]: Parameters<TokenDocument["_preCreate"]>
   ): Promise<boolean | void> {
     if (
       game.settings.get(game.system.id, LANCER.setting_automation).token_size &&
@@ -85,16 +83,16 @@ export class LancerTokenDocument extends TokenDocument {
   }
 
   segmentizeRegionMovementPath(
-    region: foundry.documents.RegionDocument,
+    region: RegionDocument.Implementation,
     waypoints: TokenDocument.SegmentizeMovementWaypoint[]
-  ): RegionDocument.MovementSegment[] {
+  ): TokenDocument.RegionMovementSegment[] {
     // Override region containment logic to look at all occupied spaces instead of just the centerpoint
     // This is improved in v14 and can be replaced then
     if (!this.parent || this.parent !== region.parent)
       throw new Error("The Token and the Region must be in the same Scene");
     if (this.parent.grid.isGridless) return super.segmentizeRegionMovementPath(region, waypoints);
     if (waypoints.length <= 1) return [];
-    const segments = [];
+    const segments: TokenDocument.RegionMovementSegment[] = [];
     const source = this._source;
     let {
       x = source.x,
@@ -124,7 +122,7 @@ export class LancerTokenDocument extends TokenDocument {
         x,
         y,
         elevation,
-        teleport: CONFIG.Token.movement.actions[action!].teleport,
+        teleport: CONFIG.Token.movement.actions[action as keyof typeof CONFIG.Token.movement.actions].teleport,
       };
       const pivot = this.getCenterPoint({
         x: 0,
@@ -186,7 +184,7 @@ export class LancerTokenDocument extends TokenDocument {
         to.height = height;
         // @ts-expect-error
         to.shape = shape;
-        segments.push(segment);
+        segments.push(segment as unknown as TokenDocument.RegionMovementSegment);
       }
 
       from = to;
@@ -209,13 +207,19 @@ export class LancerTokenDocument extends TokenDocument {
     if (!grid || !canvas.ready) throw new Error("Canvas not ready");
     if (!this.object || !other.object) throw new Error("Tokens not drawn to canvas");
 
+    // BaseGrid types measurePath as (never, never), so narrow to the concrete grid class
     if (grid.isGridless) {
-      const c2c = grid.measurePath([this.object.center, other.object.center], {}).distance;
+      const c2c = (grid as foundry.grid.GridlessGrid).measurePath(
+        [this.object.center, other.object.center],
+        {}
+      ).distance;
       return c2c - (this.width! + other.width!) / 2 + 1;
     } else {
-      const distances = (this.getOccupiedGridSpaceOffsets(data) as BaseGrid.Offset[]).flatMap(s =>
-        (other.getOccupiedGridSpaceOffsets(otherData) as BaseGrid.Offset[]).map(
-          t => grid.measurePath([s, t], {}).spaces
+      const distances = (
+        this.getOccupiedGridSpaceOffsets(data as TokenDocument.Dimensions3D) as BaseGrid.Offset2D[]
+      ).flatMap(s =>
+        (other.getOccupiedGridSpaceOffsets(otherData as TokenDocument.Dimensions3D) as BaseGrid.Offset2D[]).map(
+          t => (grid as foundry.grid.SquareGrid).measurePath([s, t], {}).spaces
         )
       );
       return Math.min(...distances);
@@ -244,10 +248,14 @@ export class LancerToken extends foundry.canvas.placeables.Token {
   }
 }
 
-export function extendTokenConfig(app: foundry.applications.sheets.TokenConfig, html: HTMLElement) {
+export function extendTokenConfig(
+  app: foundry.applications.sheets.TokenConfig | foundry.applications.sheets.PrototypeTokenConfig,
+  html: HTMLElement
+) {
   const { token_size } = game.settings.get(game.system.id, LANCER.setting_automation);
   if (!token_size) return;
-  const manual = (<LancerTokenDocument>app.token).getFlag(game.system.id, "manual_token_size") ?? false;
+  // A TokenDocument, or the actor's PrototypeToken (which has getFlag too)
+  const manual = app.token.getFlag(game.system.id, "manual_token_size") ?? false;
 
   const lock = foundry.applications.fields.createCheckboxInput({
     name: `flags.${game.system.id}.manual_token_size`,

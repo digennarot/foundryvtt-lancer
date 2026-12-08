@@ -11,7 +11,7 @@ import fields = foundry.data.fields;
 const defineOrganizationModelSchema = () => {
   return {
     description: new fields.HTMLField(),
-    actions: new fields.StringField(),
+    actions: new fields.StringField({ initial: "" }),
     efficiency: new fields.NumberField({ integer: true, initial: 0, minimum: 0, maximum: 6 }),
     influence: new fields.NumberField({ integer: true, initial: 0, minimum: 0, maximum: 6 }),
     purpose: new fields.StringField({ initial: OrgType.Military }),

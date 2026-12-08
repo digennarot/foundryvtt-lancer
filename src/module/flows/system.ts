@@ -34,6 +34,7 @@ export class SystemFlow extends Flow<LancerFlowState.SystemUseData> {
       type: data?.type || null,
       effect: data?.effect || "",
       tags: data?.tags || undefined,
+      cost: data?.cost,
     };
 
     super(uuid, initialData);

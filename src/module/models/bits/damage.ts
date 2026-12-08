@@ -1,6 +1,7 @@
 import { DamageType, type DamageTypeChecklist } from "../../enums";
 import { restrict_enum } from "../../helpers/commons";
 import type { PackedDamageData } from "../../util/unpacking/packed-types";
+import type { SimpleMerge } from "fvtt-types/utils";
 
 import fields = foundry.data.fields;
 
@@ -93,9 +94,11 @@ export class Damage implements Readonly<DamageData> {
         try {
           let base_formula = new Roll(to_be_modified.val);
           let add_formula = new Roll(add.val);
-          for (let add_term of add_formula.terms) {
+          // Dice and numeric terms both carry `number` (numeric ones have no faces), operators carry `operator`
+          type MergeableTerm = foundry.dice.terms.RollTerm & { number?: number; faces?: number; operator?: string };
+          for (let add_term of add_formula.terms as MergeableTerm[]) {
             let added = false;
-            for (let base_term of base_formula.terms) {
+            for (let base_term of base_formula.terms as MergeableTerm[]) {
               // Combine like terms
               if (add_term.number && base_term.number && add_term.faces === base_term.faces) {
                 base_term.number += add_term.number;
@@ -133,9 +136,16 @@ const defineDamageFieldSchema = () => {
 type DamageFieldSchema = ReturnType<typeof defineDamageFieldSchema>;
 
 // Maps DamageData to a damage class
-export class DamageField<Options extends fields.SchemaField.Options<DamageFieldSchema>> extends fields.SchemaField<
+export class DamageField<
+  Options extends fields.SchemaField.Options<DamageFieldSchema> = fields.SchemaField.DefaultOptions,
+> extends fields.SchemaField<
   DamageFieldSchema,
-  Options
+  Options,
+  fields.SchemaField.Internal.AssignmentType<
+    DamageFieldSchema,
+    SimpleMerge<Options, fields.SchemaField.DefaultOptions>
+  >,
+  Damage
 > {
   constructor(options?: Options) {
     super(defineDamageFieldSchema(), options);
@@ -147,12 +157,13 @@ export class DamageField<Options extends fields.SchemaField.Options<DamageFieldS
     return new Damage(value);
   }
 
-  migrateSource(sourceData: any, fieldData: any) {
-    if (fieldData.type) {
+  // V14 replaced migrateSource (and its super method) with _migrate, which must return the value
+  protected override _migrate(fieldData: any, options: any, _state: any) {
+    if (fieldData?.type) {
       fieldData.type = restrict_enum(DamageType, DamageType.Kinetic, fieldData.type);
     }
 
-    return super.migrateSource(sourceData, fieldData);
+    return super._migrate(fieldData, options, _state);
   }
 
   /** @override */

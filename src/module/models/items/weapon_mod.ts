@@ -64,8 +64,7 @@ export function unpackWeaponMod(
 ): {
   name: string;
   type: EntryType.WEAPON_MOD;
-  // TODO(LukeAbby): Should specifically be weapon mod's `CreateData`.
-  system: Item.CreateData;
+  system: DeepPartial<SourceData.WeaponMod>;
 } {
   const { deployables, tags } = addDeployableTags(data.deployables, data.tags, context);
   return {

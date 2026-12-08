@@ -5,6 +5,9 @@ import { LANCER } from "../config";
 
 const lp = LANCER.log_prefix;
 
+// Flow hook names are built at runtime, so they cannot be listed in HookConfig
+const callFlowHook = (hook: string, ...args: unknown[]) => (Hooks as any).callAll(hook, ...args);
+
 /**
  * A Step is a function which is used inside a Flow for a discrete action.
  * Steps are exepcted to modify the provided state object as appropriate for the
@@ -153,33 +156,34 @@ export class Flow<StateData> {
    */
   async begin(data?: StateData): Promise<boolean> {
     this.state.data = data || this.state.data;
-    Hooks.callAll(`lancer.preFlow.${this.constructor.name}`, this);
-    for (const key of this.constructor.steps) {
+    const steps = (this.constructor as typeof Flow).steps;
+    callFlowHook(`lancer.preFlow.${this.constructor.name}`, this);
+    for (const key of steps) {
       console.log(`${lp} running flow step ${key}`);
       this.state.currentStep = key;
       const step = this.getStep(key);
       if (!step) {
         ui.notifications!.error(`Lancer flow error: ${key} is not a valid step`);
-        console.log(`${lp} Flow aborted when ${key} was not found. All steps in this flow:`, this.constructor.steps);
+        console.log(`${lp} Flow aborted when ${key} was not found. All steps in this flow:`, steps);
         return false;
       }
       if (step instanceof Flow) {
         // Start the sub-flow
         if ((await step.begin()) === false) {
           console.log(`${lp} flow aborted when ${key} returned false`);
-          Hooks.callAll(`lancer.postFlow.${this.constructor.name}`, this, false);
+          callFlowHook(`lancer.postFlow.${this.constructor.name}`, this, false);
           return false;
         }
       } else {
         // Execute the step. The step function will modify the flow state as needed.
         if ((await step(this.state, data)) === false) {
           console.log(`${lp} flow aborted when ${key} returned false`);
-          Hooks.callAll(`lancer.postFlow.${this.constructor.name}`, this, false);
+          callFlowHook(`lancer.postFlow.${this.constructor.name}`, this, false);
           return false;
         }
       }
     }
-    Hooks.callAll(`lancer.postFlow.${this.constructor.name}`, this, true);
+    callFlowHook(`lancer.postFlow.${this.constructor.name}`, this, true);
     return true;
   }
 

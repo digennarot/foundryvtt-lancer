@@ -33,7 +33,7 @@ const defineNpcFeatureModelSchema = () => {
     tier_override: new fields.NumberField({ integer: true, min: 0, max: 3 }),
 
     // Weapon
-    weapon_type: new fields.StringField(),
+    weapon_type: new fields.StringField({ initial: "" }),
     damage: new fields.ArrayField(new fields.ArrayField(new DamageField())),
     range: new fields.ArrayField(new RangeField()),
     on_hit: new fields.HTMLField(),
@@ -51,7 +51,7 @@ const defineNpcFeatureModelSchema = () => {
     // Trait - N/A
 
     // Reaction
-    trigger: new fields.StringField(),
+    trigger: new fields.StringField({ initial: "" }),
 
     // System - N/A
 
@@ -61,8 +61,8 @@ const defineNpcFeatureModelSchema = () => {
 
     // Origin data - track where it came from
     origin: new fields.SchemaField({
-      type: new fields.StringField(),
-      name: new fields.StringField(),
+      type: new fields.StringField({ initial: "" }),
+      name: new fields.StringField({ initial: "" }),
       base: new fields.BooleanField(),
     }),
 
@@ -79,7 +79,7 @@ export class NpcFeatureModel extends LancerDataModel<NpcFeatureModelSchema, Item
   static DEFAULT_ICON = "systems/lancer/assets/icons/npc_feature.svg";
   static getDefaultArtwork(itemData?: Item.CreateData): Item.GetDefaultArtworkReturn {
     let img = this.DEFAULT_ICON;
-    switch (itemData?.system?.type) {
+    switch ((itemData?.system as { type?: string } | undefined)?.type) {
       case NpcFeatureType.Reaction:
         img = "systems/lancer/assets/icons/reaction.svg";
         break;

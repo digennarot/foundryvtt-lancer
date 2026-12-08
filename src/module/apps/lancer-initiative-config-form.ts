@@ -35,7 +35,7 @@ export class LancerInitiativeConfigApp extends HandlebarsApplicationMixin(Applic
     return ctx;
   }
 
-  _onRender() {
+  async _onRender(): Promise<void> {
     const element: HTMLElement = this.element;
     const icon = element.querySelector<HTMLAnchorElement>("a.preview");
     const fake_combatant = element.querySelector<HTMLDivElement>("div.fake-combatant");
@@ -57,8 +57,10 @@ export class LancerInitiativeConfigApp extends HandlebarsApplicationMixin(Applic
     });
   }
 
-  static async #onReset() {
-    this.render({ reset: true });
+  static async #onReset(this: LancerInitiativeConfigApp) {
+    // `reset` is a custom render option read by _prepareContext
+    const options = { force: false, reset: true };
+    this.render(options);
   }
 
   static async #formHandler(_ev: unknown, _form: unknown, formData: any) {
@@ -66,7 +68,7 @@ export class LancerInitiativeConfigApp extends HandlebarsApplicationMixin(Applic
   }
 }
 
-export function extendCombatTrackerConfig(app: foundry.applications.api.ApplicationV2, html: HTMLElement) {
+export function extendCombatTrackerConfig(app: foundry.applications.api.ApplicationV2.Any, html: HTMLElement) {
   const button = document.createElement("button");
   button.type = "button";
   button.innerHTML = game.i18n.localize("LANCERINITIATIVE.IconSettingsMenu");

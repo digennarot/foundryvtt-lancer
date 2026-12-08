@@ -4,7 +4,7 @@ export function dropStatusToCanvas(
   canvas: Canvas,
   data: { type: string; uuid: string; x: number; y: number }
 ): void | false {
-  const type: string | undefined = fromUuidSync(data.uuid)?.type;
+  const type = (fromUuidSync(data.uuid) as { type?: string } | null)?.type;
   if (data.type !== "Item" || type !== "status") return;
   const rect = new PIXI.Rectangle(data.x, data.y, 0, 0);
   const tokens: Set<Token.Implementation> = canvas.tokens!.quadtree!.getObjects(rect, {

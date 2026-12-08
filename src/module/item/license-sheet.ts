@@ -27,7 +27,8 @@ export class LancerLicenseSheet extends LancerItemSheetV2<EntryType.LICENSE> {
         let index = await pack.getIndex();
         let key = this.item.system.key;
         for (let [id, indexData] of index.entries()) {
-          let itemLicense = indexData.system.license as string | undefined;
+          // system.license is indexed via CONFIG.Item.compendiumIndexFields
+          let itemLicense = (indexData as { system?: { license?: string } }).system?.license;
           if (itemLicense !== key) continue;
 
           let doc = (await pack.getDocument(id)) as unknown as LancerItem;

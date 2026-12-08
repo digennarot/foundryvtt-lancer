@@ -195,7 +195,7 @@ async function initScanData(state: FlowState<LancerFlowState.ScanData>): Promise
 
 async function createScanJournal(state: FlowState<LancerFlowState.ScanData>): Promise<boolean> {
   const scanOutput = game.settings.get(game.system.id, LANCER.setting_scan_outputs);
-  if (!["both", "journal"].includes(scanOutput)) return true;
+  if (!["both", "journal"].includes(scanOutput ?? "both")) return true;
 
   if (!state.data) throw new TypeError(`Flowstate missing!`);
   if (!state.data.target) throw new TypeError(`Scan flow requires a target.`);
@@ -229,7 +229,8 @@ async function createScanJournal(state: FlowState<LancerFlowState.ScanData>): Pr
 
   // Find and update the scan entry for the target if it already exists.
   // If a scan entry for this target does not exist yet, create one.
-  const matchingJournalEntries = journalFolder.contents.filter(e => e.name.includes(actor.name));
+  const folderEntries = journalFolder.contents as JournalEntry.Implementation[];
+  const matchingJournalEntries = folderEntries.filter(e => e.name.includes(actor.name));
   let scanEntry;
 
   if (matchingJournalEntries.length == 1) {
@@ -239,13 +240,9 @@ async function createScanJournal(state: FlowState<LancerFlowState.ScanData>): Pr
     let scanPage = scanEntry!.pages.getName(scanName);
     if (!scanPage) {
       // Create a new page and put it first
-      scanPage = new JournalEntryPage({
-        name: scanName,
-        type: "text",
-        sort: -100000,
-        text: { content: scanContent },
-      });
-      scanEntry!.createEmbeddedDocuments("JournalEntryPage", [scanPage]);
+      await scanEntry!.createEmbeddedDocuments("JournalEntryPage", [
+        { name: scanName, type: "text", sort: -100000, text: { content: scanContent } },
+      ]);
     } else {
       await scanPage.update({
         _id: matchingJournalEntries[0]._id,
@@ -256,21 +253,18 @@ async function createScanJournal(state: FlowState<LancerFlowState.ScanData>): Pr
     }
   } else {
     console.log(`${lp} Creating a new scan journal for ${state.data.name}`);
-    let scanCount = String(journalFolder.contents.filter(e => e.name.startsWith(scanEntryPrefix)).length + 1).padStart(
+    let scanCount = String(folderEntries.filter(e => e.name.startsWith(scanEntryPrefix)).length + 1).padStart(
       entryNumberDigits,
       "0"
     );
     const scanName = scanEntryName(scanCount, state.data.name);
-    let scanPage = new JournalEntryPage({
-      name: scanName,
-      type: "text",
-      text: { content: scanContent },
-    });
     scanEntry = await JournalEntry.create({
       folder: journalFolder.id,
       name: scanName,
     });
-    scanEntry!.createEmbeddedDocuments("JournalEntryPage", [scanPage]);
+    await scanEntry!.createEmbeddedDocuments("JournalEntryPage", [
+      { name: scanName, type: "text", text: { content: scanContent } },
+    ]);
   }
 
   scanEntry?.update({ ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER } });
@@ -281,7 +275,7 @@ async function createScanJournal(state: FlowState<LancerFlowState.ScanData>): Pr
 
 async function printScanCard(state: FlowState<LancerFlowState.ScanData>): Promise<boolean> {
   const scanOutput = game.settings.get(game.system.id, LANCER.setting_scan_outputs);
-  if (!["both", "chat"].includes(scanOutput)) return true;
+  if (!["both", "chat"].includes(scanOutput ?? "both")) return true;
 
   if (!state.data) throw new TypeError(`Flowstate missing!`);
   const template = `systems/${game.system.id}/templates/chat/scan-card.hbs`;

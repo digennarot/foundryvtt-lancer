@@ -554,7 +554,7 @@ export function pilotGearRefview(gear_path: string, options: HelperOptions): str
 export function bondPowerUsesIndicator(item: LancerBOND, power_index: number, path: string): string {
   const power = item.system.powers[power_index];
   if (!power.uses) return "";
-  const hexes = hex_array(power.uses.value, power.uses.max, path, "power-uses-hex");
+  const hexes = hex_array(power.uses.value ?? 0, power.uses.max ?? 0, path, "power-uses-hex");
   return `<div class="clipped card limited-card">
     <div class="flexcol"><span>USES</span><div>${hexes.join("")}</div></div>
   </div>`;
@@ -1016,7 +1016,7 @@ export function buildActionHTML(
   if (!options?.hideChip) {
     chip = buildChipHTML(
       action.activation,
-      { uuid: doc.uuid, path: path },
+      { uuid: doc.uuid ?? undefined, path: path },
       { nonInteractive: options?.nonInteractive }
     );
     chip = `<div class="action-flow-container">${chip}<span class="vsep"></span></div>`;
@@ -1184,10 +1184,10 @@ export function buildDeployableHTML(
   standardActions.forEach(a => {
     chips.push(
       buildChipHTML(
-        a.action,
+        a.action!,
         {
           label: a.label,
-          uuid: source ? source.item.uuid : undefined,
+          uuid: source?.item.uuid ?? undefined,
           // path: a.path,
         },
         options
@@ -1460,13 +1460,13 @@ export function handlePowerUsesInteraction<T>(root: HTMLElement, doc: LancerActo
       const available = params.available === "true";
       if (!item || !power || !power.uses) return;
 
-      let newUses = power.uses.value;
+      let newUses = power.uses.value ?? 0;
       if (available) {
         // Deduct uses.
-        newUses = Math.max(newUses - 1, power.uses.min);
+        newUses = Math.max(newUses - 1, power.uses.min ?? 0);
       } else {
         // Increment uses.
-        newUses = Math.min(newUses + 1, power.uses.max);
+        newUses = Math.min(newUses + 1, power.uses.max ?? 0);
       }
       item.update({ [`system.powers.${powerIndex}.uses.value`]: newUses });
     }
@@ -1508,12 +1508,15 @@ function _handleContextMenus(
   view_only: boolean
 ) {
   // Define some common utilities
+  // Raise an open sheet: actor sheets are AppV1 (bringToTop), item and effect sheets AppV2 (bringToFront)
+  const focusSheet = (sheet: { maximize(): Promise<unknown> } & ({ bringToFront(): void } | { bringToTop(): void })) =>
+    sheet.maximize().then(() => ("bringToFront" in sheet ? sheet.bringToFront() : sheet.bringToTop()));
   const path = (html: HTMLElement) => (html.dataset.path || null) as string | null;
   const dd = (html: HTMLElement) => (path(html) ? drilldownDocument(doc, path(html)!) : null);
 
   // Renders the sheet for the document referenced at data-path
   let edit: ContextMenu.Entry<HTMLElement> = {
-    name: view_only ? "View" : "Edit",
+    label: view_only ? "View" : "Edit",
     icon: view_only ? `<i class="fas fa-eye"></i>` : `<i class="fas fa-edit"></i>`,
     callback: html => {
       const uuid = html.closest<HTMLElement>(".set")!.dataset.uuid;
@@ -1522,7 +1525,7 @@ function _handleContextMenus(
         let sheet = found_doc.sheet;
         // If the sheet is already rendered:
         if (sheet?.rendered) {
-          sheet.maximize().then(() => sheet!.bringToTop());
+          focusSheet(sheet);
         }
         // Otherwise render the sheet
         else sheet?.render(true);
@@ -1534,7 +1537,7 @@ function _handleContextMenus(
   // Special case for NPC class/template features. They only track the uuid
   // of the feature documents, so we need to handle them differently.
   let editRefItem: ContextMenu.Entry<HTMLElement> = {
-    name: view_only ? "View" : "Edit",
+    label: view_only ? "View" : "Edit",
     icon: view_only ? `<i class="fas fa-eye"></i>` : `<i class="fas fa-edit"></i>`,
     callback: html => {
       const uuid = html.dataset.uuid;
@@ -1544,7 +1547,7 @@ function _handleContextMenus(
         let sheet = found_doc.sheet;
         // If the sheet is already rendered:
         if (sheet?.rendered) {
-          sheet.maximize().then(() => sheet!.bringToTop());
+          focusSheet(sheet);
         }
         // Otherwise render the sheet
         else sheet?.render(true);
@@ -1562,16 +1565,17 @@ function _handleContextMenus(
 
   // Renders the editor for the effect referenced at data-path
   let editEffect: ContextMenu.Entry<HTMLElement> = {
-    name: view_only ? "View" : "Edit",
+    label: view_only ? "View" : "Edit",
     icon: view_only ? `<i class="fas fa-eye"></i>` : `<i class="fas fa-edit"></i>`,
     callback: html => {
+      if (!(doc instanceof Actor)) return; // effect indexes are only rendered for actors
       let effects = [...doc.allApplicableEffects()];
       let index = parseInt(html.dataset.activeEffectIndex ?? "-1");
       if (effects[index]) {
         let sheet = effects[index].sheet;
         // If the sheet is already rendered:
         if (sheet?.rendered) {
-          sheet.maximize().then(() => sheet!.bringToTop());
+          focusSheet(sheet);
         }
         // Otherwise render the sheet
         else sheet?.render(true);
@@ -1582,7 +1586,7 @@ function _handleContextMenus(
 
   // Toggle destroyed status, for items that support it
   let repairItem: ContextMenu.Entry<HTMLElement> = {
-    name: "Mark Repaired",
+    label: "Mark Repaired",
     icon: `<i class="fas fa-fw fa-wrench"></i>`,
     callback: html => {
       const uuid = html.closest<HTMLElement>(".set")!.dataset.uuid;
@@ -1614,7 +1618,7 @@ function _handleContextMenus(
 
   // Toggle destroyed status, for items that support it
   let destroyItem: ContextMenu.Entry<HTMLElement> = {
-    name: "Mark Destroyed",
+    label: "Mark Destroyed",
     icon: `<i class="cci cci-eclipse"></i>`,
     callback: html => {
       const uuid = html.closest<HTMLElement>(".set")!.dataset.uuid;
@@ -1646,7 +1650,7 @@ function _handleContextMenus(
 
   // Fully delete a document
   let deleteDocument: ContextMenu.Entry<HTMLElement> = {
-    name: "Delete Document",
+    label: "Delete Document",
     icon: '<i class="fas fa-fw fa-trash"></i>',
     callback: async (html: HTMLElement) => {
       const uuid = html.closest<HTMLElement>(".set")!.dataset.uuid;
@@ -1667,7 +1671,7 @@ function _handleContextMenus(
   // Sets a reference to null
   // Logic elsewhere will clean up the array item (if any) if said array item would be problematic left blank
   let clearReference: ContextMenu.Entry<HTMLElement> = {
-    name: "Unlink",
+    label: "Unlink",
     icon: '<i class="fas fa-times"></i>',
     callback: async (html: HTMLElement) => {
       // Set as null
@@ -1693,7 +1697,7 @@ function _handleContextMenus(
 
   // Remove an array item (e.x. a counter, tag, or weapon profile)
   let arrayRemove: ContextMenu.Entry<HTMLElement> = {
-    name: "Remove",
+    label: "Remove",
     icon: '<i class="fas fa-fw fa-trash"></i>',
     callback: html => {
       // Find the counter
@@ -1722,7 +1726,7 @@ function _handleContextMenus(
 
   // Summon counter editor dialogue
   let editCounter: ContextMenu.Entry<HTMLElement> = {
-    name: "Edit",
+    label: "Edit",
     icon: `<i class="fas fa-edit"></i>`,
     callback: html => {
       CounterEditForm.edit(doc, path(html)!);
@@ -1734,7 +1738,7 @@ function _handleContextMenus(
 
   // Summon a tag editor dialog
   let editTag: ContextMenu.Entry<HTMLElement> = {
-    name: "Edit",
+    label: "Edit",
     icon: '<i class="fas fa-edit"></i>',
     callback: html => {
       TagEditForm.edit(doc, path(html)!);
@@ -1754,7 +1758,7 @@ function _handleContextMenus(
 
   // If the "renameSubpath" appears in the dataset, allow simple-prompt to change the name
   let rename: ContextMenu.Entry<HTMLElement> = {
-    name: "Rename",
+    label: "Rename",
     icon: '<i class="fas fa-fw fa-edit"></i>',
     callback: async html => {
       let full_path = path(html)! + html.dataset.renameSubpath;

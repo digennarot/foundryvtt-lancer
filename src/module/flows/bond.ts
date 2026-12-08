@@ -79,7 +79,7 @@ export async function updatePowerUses(
   if (state.item && game.settings.get(game.system.id, LANCER.setting_automation).limited_loading) {
     const power: PowerData = state.item.system.powers[state.data.powerIndex];
     if (power.uses) {
-      let item_changes = { [`system.powers.${state.data.powerIndex}.uses.value`]: power.uses.value - 1 };
+      let item_changes = { [`system.powers.${state.data.powerIndex}.uses.value`]: (power.uses.value ?? 0) - 1 };
       await state.item.update(item_changes);
     }
   }

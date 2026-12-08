@@ -49,7 +49,11 @@ export function addEnrichers() {
         };
         if (doc) {
           if (doc instanceof foundry.abstract.Document)
-            return doc.toAnchor({ name: data.name, icon: icon_mapping[doc.type], dataset: { lid } });
+            return doc.toAnchor({
+              name: data.name,
+              icon: (icon_mapping as Record<string, string | undefined>)[doc.type],
+              dataset: { lid },
+            });
           data.name ??= doc.name || lid;
           const doc_type = game.packs.get(doc.pack)?.documentName ?? "Item";
           data.dataset.type = doc_type;

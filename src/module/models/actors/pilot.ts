@@ -10,8 +10,8 @@ import fields = foundry.data.fields;
 const pilot_schema = {
   active_mech: new SyncUUIDRefField("Actor", { allowed_types: [EntryType.MECH] }),
   background: new fields.HTMLField(),
-  callsign: new fields.StringField(),
-  cloud_id: new fields.StringField(),
+  callsign: new fields.StringField({ initial: "" }),
+  cloud_id: new fields.StringField({ initial: "" }),
   history: new fields.HTMLField(),
   // We actually use this to show the last time the pilot was synced to Foundry.
   last_cloud_update: new fields.StringField({ initial: "never" }),
@@ -30,8 +30,8 @@ const pilot_schema = {
 
   mounted: new fields.BooleanField({ initial: false }),
   notes: new fields.HTMLField(),
-  player_name: new fields.StringField(),
-  status: new fields.StringField(),
+  player_name: new fields.StringField({ initial: "" }),
+  status: new fields.StringField({ initial: "" }),
   text_appearance: new fields.HTMLField(),
 
   bond_state: new fields.SchemaField({
@@ -43,7 +43,7 @@ const pilot_schema = {
       veteran_power: new fields.BooleanField({ initial: false }),
     }),
     answers: new fields.ArrayField(new fields.StringField({ required: true })),
-    minor_ideal: new fields.StringField(),
+    minor_ideal: new fields.StringField({ initial: "" }),
     burdens: new fields.ArrayField(new CounterField()),
     clocks: new fields.ArrayField(new CounterField()),
   }),

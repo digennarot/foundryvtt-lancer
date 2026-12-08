@@ -8,7 +8,7 @@ export type CounterData = fields.SchemaField.InitializedData<CounterFieldSchema>
 const defineCounterFieldSchema = () => {
   return {
     lid: new LIDField(),
-    name: new fields.StringField(),
+    name: new fields.StringField({ initial: "" }),
     min: new fields.NumberField({ integer: true, nullable: false, initial: 0 }),
     max: new fields.NumberField({ integer: true, nullable: true, initial: 6 }),
     default_value: new fields.NumberField({ integer: true, nullable: false, initial: 0 }),
@@ -19,17 +19,17 @@ const defineCounterFieldSchema = () => {
 type CounterFieldSchema = ReturnType<typeof defineCounterFieldSchema>;
 
 // A single <type, value> pairing for damage. mimics RegCounterData
-export class CounterField<Options extends fields.SchemaField.Options<CounterFieldSchema>> extends fields.SchemaField<
-  CounterFieldSchema,
-  Options
-> {
+export class CounterField<
+  Options extends fields.SchemaField.Options<CounterFieldSchema> = fields.SchemaField.DefaultOptions,
+> extends fields.SchemaField<CounterFieldSchema, Options> {
   constructor(options?: Options) {
     super(defineCounterFieldSchema(), options);
   }
 
-  static migrateData(value: any) {
-    value.value = value.value ?? value.val;
-    super.migrateData(value);
+  // Fields have no static migrateData (only data models do), so the old `val` key is migrated here
+  protected override _migrate(value: any, options: any, _state: any) {
+    if (value && typeof value === "object") value.value ??= value.val;
+    return super._migrate(value, options, _state);
   }
 
   static bound_val(value: CounterData, sub_val: number) {
@@ -41,14 +41,13 @@ export class CounterField<Options extends fields.SchemaField.Options<CounterFiel
 
   /** @inheritdoc */
   clean(value: fields.SchemaField.AssignmentData<CounterFieldSchema>, options: any) {
-    // Attempt to move our .val back in bounds
+    // Move our values back in bounds. A partial update may carry no min/max: clamping it would give NaN.
     const cleaned = super.clean(value, options);
-    if (cleaned == null) {
-      return cleaned;
+    const data = cleaned as CounterData | null | undefined;
+    if (data && typeof data.min === "number") {
+      data.value = CounterField.bound_val(data, data.value ?? 0);
+      data.default_value = CounterField.bound_val(data, data.default_value ?? 0);
     }
-
-    cleaned.initialized = CounterField.bound_val(cleaned, cleaned.initialized || 0);
-    cleaned.default_value = CounterField.bound_val(cleaned, cleaned.default_value || 0);
     return cleaned;
   }
 

@@ -1,11 +1,7 @@
-declare module "fvtt-types/configuration" {
-  // Extend tourstep
-  interface TourStep {
-    click?: boolean;
-    sidebarTab?: string;
-    inApp?: boolean;
-  }
-}
+// LANCER extensions to tour steps
+type LancerTourStep = Tour.Step & { click?: boolean; sidebarTab?: string; inApp?: boolean };
+// Lancer actor and item sheets are AppV1 form applications
+const v1 = (sheet: unknown) => sheet as foundry.appv1.api.FormApplication.Any | null | undefined;
 
 import { LancerActor } from "../actor/lancer-actor";
 import { LCPManager } from "../apps/lcp-manager/lcp-manager";
@@ -21,6 +17,10 @@ import type { ContentSummary } from "../util/lcps";
  * true.
  */
 export class LancerTour extends foundry.nue.Tour {
+  get step() {
+    return this.currentStep as LancerTourStep | null;
+  }
+
   exit() {
     super.exit();
     this._tearDown(false);
@@ -38,23 +38,25 @@ export class LancerTour extends foundry.nue.Tour {
 
   protected async _preStep() {
     await super._preStep();
-    if (this.currentStep?.sidebarTab) {
+    const tab = this.step?.sidebarTab;
+    if (tab) {
       if (!ui.sidebar.expanded) {
         const { promise, resolve } = Promise.withResolvers<void>();
         ui.sidebar?.element
           .querySelector("#sidebar-content")
           ?.addEventListener("transitionend", () => resolve(), { once: true });
-        ui.sidebar?.changeTab(this.currentStep.sidebarTab, "primary");
+        ui.sidebar?.changeTab(tab, "primary");
         ui.sidebar?.expand();
         await promise;
-      } else ui.sidebar?.changeTab(this.currentStep.sidebarTab, "primary");
+      } else ui.sidebar?.changeTab(tab, "primary");
     }
   }
 
   protected async _postStep() {
     await super._postStep();
-    if (this.currentStep?.click) {
-      document.querySelector<HTMLElement>(this.currentStep.selector!)?.click();
+    const step = this.step;
+    if (step?.click && step.selector) {
+      document.querySelector<HTMLElement>(step.selector)?.click();
     }
   }
 }
@@ -67,7 +69,7 @@ export class LancerLcpTour extends LancerTour {
   protected async _preStep() {
     await super._preStep();
     if (!this.manager) this.manager = new LCPManager();
-    if (this.currentStep?.inApp) {
+    if (this.step?.inApp) {
       if (!this.manager.rendered) {
         await this.manager.render(true);
         await this.manager.renderPromise;
@@ -130,15 +132,16 @@ export class LancerPilotTour extends LancerTour {
       await settings.render({ force: true });
       settings.changeTab("system", "categories");
     } else {
-      await this.actor?.sheet?.["_render"](true);
-      this.actor?.sheet?.["activateTab"]("cloud");
+      const sheet = v1(this.actor?.sheet);
+      await sheet?.["_render"](true);
+      sheet?.activateTab("cloud");
     }
     // Clear selector for non-gm players since by default they don't have the button
     if (this.currentStep?.id === "folders" && !game.user?.isGM) this.currentStep.selector = null!;
   }
 
   protected async _tearDown() {
-    this.actor?.sheet?.close({ submit: false });
+    v1(this.actor?.sheet)?.close({ submit: false });
     delete this.actor;
   }
 }
@@ -170,12 +173,12 @@ export class LancerNPCTour extends LancerTour {
         ],
       });
     }
-    const npcSheet = this.npc.sheet;
+    const npcSheet = v1(this.npc.sheet);
     await npcSheet?.["_render"](true);
     const el = npcSheet instanceof foundry.applications.api.ApplicationV2 ? npcSheet.element : npcSheet?.element[0];
     el?.classList.add("tour-npc");
     if (["baseFeatures", "optionalFeatures"].includes(this.currentStep?.id!)) {
-      const classSheet = this.npc?.system?.class?.sheet;
+      const classSheet = v1(this.npc?.system?.class?.sheet);
       await classSheet?.["_render"](true);
       const el =
         classSheet instanceof foundry.applications.api.ApplicationV2 ? classSheet.element : classSheet?.element[0];
@@ -184,11 +187,11 @@ export class LancerNPCTour extends LancerTour {
   }
   protected async _postStep() {
     await super._postStep();
-    if (this.currentStep?.id === "optionalFeatures") await this.npc?.system?.class?.sheet?.close({ submit: false });
+    if (this.currentStep?.id === "optionalFeatures") await v1(this.npc?.system?.class?.sheet)?.close({ submit: false });
   }
 
   protected async _tearDown() {
-    this.npc?.sheet?.close({ submit: false });
+    v1(this.npc?.sheet)?.close({ submit: false });
     delete this.npc;
   }
 }
@@ -203,12 +206,15 @@ export class LancerSlidingHudTour extends LancerTour {
     await super._preStep();
     if (!this.npc) {
       const id = get_player_data()[0];
-      this.npc = await Actor.create(
-        {
+      // In-memory only: v14 has no `temporary` create option, so Actor.create would save it to the world
+      this.npc = new LancerActor(
+        foundry.utils.expandObject({
           ...id,
+          _id: "TOUR0HUDNPC00000",
           type: EntryType.NPC,
           items: [
             {
+              _id: "TOUR0HUDWEAPON00",
               name: "Test Weapon",
               type: EntryType.NPC_FEATURE,
               img: "systems/lancer/assets/icons/generic_item.svg",
@@ -225,10 +231,9 @@ export class LancerSlidingHudTour extends LancerTour {
                   { type: "Blast", val: 1 },
                 ],
               },
-            } as any,
+            },
           ],
-        },
-        { temporary: true }
+        }) as Actor.CreateData
       );
     }
     this.npc?.itemTypes[EntryType.NPC_FEATURE][0].beginWeaponAttackFlow();

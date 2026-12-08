@@ -1,6 +1,7 @@
 import type { LancerActionManager } from "./module/apps/action/action-manager";
 import type { AttackFlag } from "./module/flows/attack";
 import type { DamageFlag } from "./module/flows/damage";
+import type { IContentPackManifest } from "./module/util/unpacking/packed-types";
 import type { DeployableModel } from "./module/models/actors/deployable";
 import type { MechModel } from "./module/models/actors/mech";
 import type { NpcModel } from "./module/models/actors/npc";
@@ -144,10 +145,12 @@ declare module "fvtt-types/configuration" {
     "lancer.autoOKillHeat": boolean;
     "lancer.automationOptions": typeof AutomationOptions;
     "lancer.automationSwitch": boolean;
-    "lancer.scanOutputs": string;
+    "lancer.scanOutputs": foundry.data.fields.StringField<{
+      choices: { both: "lancer.scanOutput.both"; chat: "lancer.scanOutput.chat"; journal: "lancer.scanOutput.journal" };
+    }>;
+    "lancer.simpleFonts": boolean;
     "lancer.combat-tracker-appearance": typeof CombatTrackerAppearance;
     "lancer.combat-tracker-sort": boolean;
-    "lancer.combatTrackerConfig": { sortTracker: boolean } | ClientSettings.Values["lancer.combatTrackerConfig"];
     "lancer.coreDataVersion": string;
     "lancer.dsnSetup": boolean;
     "lancer.floatingNumbers": boolean;
@@ -176,7 +179,7 @@ declare module "fvtt-types/configuration" {
         horus: "lancer.pauseIcon.horus";
         ha: "lancer.pauseIcon.ha";
         ssc: "lancer.pauseIcon.ssc";
-        "ips-n": "lancer.pauseIcon.ipsn";
+        "ips-n": "lancer.pauseIcon.ips-n";
         albatross: "lancer.pauseIcon.albatross";
         aun: "lancer.pauseIcon.aun";
         barony: "lancer.pauseIcon.barony";

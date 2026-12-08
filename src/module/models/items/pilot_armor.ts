@@ -14,7 +14,7 @@ import fields = foundry.data.fields;
 const definePilotArmorModelSchema = () => {
   return {
     description: new fields.StringField({ nullable: true }),
-    effect: new fields.StringField(),
+    effect: new fields.StringField({ initial: "" }),
     ...template_universal_item(),
     ...template_uses(),
     ...template_bascdt(),

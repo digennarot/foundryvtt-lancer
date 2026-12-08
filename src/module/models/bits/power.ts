@@ -5,8 +5,8 @@ import fields = foundry.data.fields;
 
 const definePowerFieldSchema = () => {
   return {
-    name: new fields.StringField({ nullable: false }),
-    description: new fields.StringField({ nullable: false }),
+    name: new fields.StringField({ nullable: false, initial: "" }),
+    description: new fields.StringField({ nullable: false, initial: "" }),
     unlocked: new fields.BooleanField(),
     frequency: new fields.StringField({ required: false, nullable: true }),
     uses: new fields.SchemaField(
@@ -27,10 +27,9 @@ type PowerFieldSchema = ReturnType<typeof definePowerFieldSchema>;
 
 export type PowerData = fields.SchemaField.InitializedData<PowerFieldSchema>;
 
-export class PowerField<Options extends fields.SchemaField.Options<PowerFieldSchema>> extends fields.SchemaField<
-  PowerFieldSchema,
-  Options
-> {
+export class PowerField<
+  Options extends fields.SchemaField.Options<PowerFieldSchema> = fields.SchemaField.DefaultOptions,
+> extends fields.SchemaField<PowerFieldSchema, Options> {
   constructor(options?: Options) {
     super(definePowerFieldSchema(), options);
   }

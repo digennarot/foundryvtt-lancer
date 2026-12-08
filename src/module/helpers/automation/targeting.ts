@@ -20,8 +20,6 @@ export async function checkForHit(tech: boolean, roll: Roll, target: LancerActor
 // Quickly computes the distance between two tokens as a number of grid units
 // TODO: Make it size aware, using the token.document.system.size if it exists? Prefer htss size
 export function gridDist(token1: Token.Implementation, token2: Token.Implementation) {
-  let c1 = token1.center;
-  let c2 = token2.center;
-  let ray = new Ray(c1, c2);
-  return canvas?.grid?.grid?.measureDistances([{ ray }], { gridSpaces: true })[0];
+  // BaseGrid types measurePath as (never, never); every concrete grid shares the 2D signature
+  return (canvas!.grid as foundry.grid.SquareGrid).measurePath([token1.center, token2.center]).distance;
 }

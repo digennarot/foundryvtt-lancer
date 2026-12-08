@@ -192,14 +192,16 @@ export class Tag implements Readonly<TagData> {
 const defineTagFieldSchema = () => {
   return {
     lid: new LIDField(),
-    val: new fields.StringField({ nullable: false }),
+    val: new fields.StringField({ nullable: false, initial: "" }),
   };
 };
 
 type TagFieldSchema = ReturnType<typeof defineTagFieldSchema>;
 
 // Tag fields populate fuller metadata from the settings (or something? It's tbd), in spite of the field itself just being an lid value pair
-export class TagField<Options extends fields.SchemaField.Options<TagFieldSchema>> extends fields.SchemaField<
+export class TagField<
+  Options extends fields.SchemaField.Options<TagFieldSchema> = fields.SchemaField.DefaultOptions,
+> extends fields.SchemaField<
   TagFieldSchema,
   Options,
   fields.SchemaField.Internal.AssignmentType<TagFieldSchema, SimpleMerge<Options, fields.SchemaField.DefaultOptions>>,
@@ -224,12 +226,13 @@ export class TagField<Options extends fields.SchemaField.Options<TagFieldSchema>
     return super._cast(value);
   }
 
-  migrateSource(sourceData: any, fieldData: any) {
+  // V14 replaced migrateSource (and its super method) with _migrate, which must return the value
+  protected override _migrate(fieldData: any, options: any, _state: any) {
     // Convert old style tags
     if (typeof fieldData?.tag == "object") {
       fieldData.lid = fieldData.tag.fallback_lid;
     }
-    return super.migrateSource(sourceData, fieldData);
+    return super._migrate(fieldData, options, _state);
   }
 }
 

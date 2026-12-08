@@ -147,9 +147,9 @@ export class LIDField<
     try {
       super._validateType(value);
     } catch (e) {
-      return new foundry.data.validation.DataModelValidationFailure({
+      // V14 signature: (message, options)
+      return new foundry.data.validation.DataModelValidationFailure(`Not a valid LID ${value}`, {
         invalidValue: value,
-        message: `Not a valid LID ${value}`,
       });
     }
   }
@@ -202,10 +202,9 @@ export class EmbeddedRefField<const Options extends EmbeddedRefField.Options> ex
 
   /** @inheritdoc */
   initialize(
-    value: fields.StringField.InitializedType<EmbeddedRefField.Options>,
+    value: string | null | undefined,
     model: LancerDataModel<any, any>
   ): null | SystemTemplates.ResolvedEmbeddedRef<any> {
-    super.initialize;
     if (!value) return null;
 
     // Create shell
@@ -300,9 +299,9 @@ export class SyncUUIDRefField extends fields.StringField<
         return true; // A definitive success
       }
     } catch (e) {
-      return new foundry.data.validation.DataModelValidationFailure({
+      // V14 signature: (message, options)
+      return new foundry.data.validation.DataModelValidationFailure(`Not a valid uuid ${value}`, {
         invalidValue: value,
-        message: `Not a valid uuid ${value}`,
       });
     }
   }
@@ -420,10 +419,9 @@ interface FullBoundedNumberFieldOptions
   initialValue?: number;
 }
 
-export class FullBoundedNumberField<const Options extends FullBoundedNumberFieldOptions> extends fields.SchemaField<
-  FullBoundedNumberFieldSchema<Options>,
-  Options
-> {
+export class FullBoundedNumberField<
+  const Options extends FullBoundedNumberFieldOptions = {},
+> extends fields.SchemaField<FullBoundedNumberFieldSchema<Options>, Options> {
   static defaultValue: number = 10;
   static defaultMax: number = 10;
 

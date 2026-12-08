@@ -607,7 +607,7 @@ export interface IContentPackData {
   factions?: PackedFactionData[];
   coreBonuses?: PackedCoreBonusData[];
   frames?: PackedFrameData[];
-  weapons?: PackedMechWeaponData;
+  weapons?: PackedMechWeaponData[];
   systems?: PackedMechSystemData[];
   mods?: PackedWeaponModData[];
   pilotGear?: PackedPilotEquipmentData[];

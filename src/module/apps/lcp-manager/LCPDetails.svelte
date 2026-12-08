@@ -120,7 +120,7 @@
             {/if}
           </ul>
           {#if oldContentSummary.description}
-            {@html oldContentSummary.description}
+            {@html foundry.utils.cleanHTML(oldContentSummary.description)}
           {/if}
         </div>
       </div>
