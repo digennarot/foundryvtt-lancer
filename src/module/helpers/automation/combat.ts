@@ -8,7 +8,7 @@ import { userOwnsActor } from "../../util/misc";
 const lp = LANCER.log_prefix;
 
 export async function handleCombatUpdate(...[combat, changed]: Hooks.HookParameters<"updateCombat">) {
-  if (game.user?.isGM) {
+  if (game.users?.activeGM?.isSelf) {
     if (!("turn" in changed) && changed.round !== 1) return;
     if (game.combats!.get(combat.id!)?.combatants.contents.length == 0) return;
 
@@ -23,18 +23,18 @@ export async function handleCombatUpdate(...[combat, changed]: Hooks.HookParamet
 
     // Handle refreshing for next combatant.
     if (nextActor) {
-      processStartTurn(nextActor);
+      processStartTurn(nextActor, combat);
     }
   }
 }
 
-function processStartTurn(actor: LancerActor) {
+function processStartTurn(actor: LancerActor, combat: LancerCombat) {
   console.log(`${lp} Processing start-of-turn combat automation for ${actor.name}`);
 
   const automation = game.settings.get(game.system.id, LANCER.setting_automation);
 
   // Handle NPC feature recharge
-  if (automation.npc_recharge && actor.is_npc() && game.users?.activeGM?.isSelf) {
+  if (automation.npc_recharge && actor.is_npc()) {
     actor.beginRechargeFlow();
   }
 
@@ -42,7 +42,7 @@ function processStartTurn(actor: LancerActor) {
   modAction(actor, false);
 
   // Refresh reactions on new turn.
-  refreshReactions(game.combat);
+  refreshReactions(combat);
 
   // Print chat messages.
   if (game.settings.get(game.system.id, LANCER.setting_actionTracker).printMessages) {

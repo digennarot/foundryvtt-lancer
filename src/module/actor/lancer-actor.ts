@@ -132,24 +132,20 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
     /**
      * Step 2: Reduce damage due to armor.
      * Step 3: Reduce damage due to resistance.
-     * Armor reduction may favor attacker or defender depending on automation.
-     * Default is "favors defender".
+     * Armor favors the defender: it is spent on non-resisted damage first.
      */
     if (!paracausal && !this.system.statuses.shredded) {
-      const defenseFavor = true; // getAutomationOptions().defenderArmor
       const resistArmorDamage = armoredDamageTypes.filter(t => resistAll || this.system.resistances[t.toLowerCase()]);
       const normalArmorDamage = armoredDamageTypes.filter(t => !resistArmorDamage.includes(t));
       const resistApDamage = apDamageTypes.filter(t => resistAll || this.system.resistances[t.toLowerCase()]);
       let armor = ap ? 0 : this.system.armor;
       let leftoverArmor: number; // Temp 'storage' variable for tracking used armor
 
-      // Defender-favored: Deduct Armor from non-resisted damages first
-      if (defenseFavor) {
-        for (const t of normalArmorDamage) {
-          leftoverArmor = Math.max(armor - damage[t], 0);
-          damage[t] = Math.max(damage[t] - armor, 0);
-          armor = leftoverArmor;
-        }
+      // Deduct Armor from non-resisted damages first
+      for (const t of normalArmorDamage) {
+        leftoverArmor = Math.max(armor - damage[t], 0);
+        damage[t] = Math.max(damage[t] - armor, 0);
+        armor = leftoverArmor;
       }
 
       // Deduct Armor from resisted damage
@@ -158,15 +154,6 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
         // Always round up to nearest integer
         damage[t] = Math.ceil(Math.max(damage[t] - armor, 0) / 2);
         armor = leftoverArmor;
-      }
-
-      // Attacker-favored: Deduct Armor from non-resisted damages first
-      if (!defenseFavor) {
-        for (const t of normalArmorDamage) {
-          leftoverArmor = Math.max(armor - damage[t], 0);
-          damage[t] = Math.max(damage[t] - armor);
-          armor = leftoverArmor;
-        }
       }
 
       // Resist Burn & Heat, unaffected by Armor

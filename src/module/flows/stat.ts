@@ -6,7 +6,7 @@ import { renderTemplateStep } from "./_render";
 import { LancerFlowState } from "./interfaces";
 import { LancerItem } from "../item/lancer-item";
 import { AccDiffHudData, type AccDiffHudDataSerialized } from "../apps/acc_diff";
-import { openSlidingHud } from "../apps/slidinghud";
+import { quickRollHud } from "../apps/quick-roll";
 import type { UUIDRef } from "../source-template";
 import { Flow, type FlowState, type Step } from "./flow";
 
@@ -72,7 +72,7 @@ async function initStatRollData(
 async function showStatRollHUD(state: FlowState<LancerFlowState.StatRollData>): Promise<boolean> {
   if (!state.data) throw new TypeError(`Stat roll flow state missing!`);
   try {
-    state.data.acc_diff = await openSlidingHud("hase", state.data.acc_diff!);
+    state.data.acc_diff = await quickRollHud("hase", state.data.acc_diff!);
   } catch (_e) {
     // User hit cancel, abort the flow
     return false;

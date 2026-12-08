@@ -8,7 +8,6 @@ import {
   EntryType,
   FittingSize,
 } from "../../enums";
-import { nanoid } from "nanoid";
 import type { ActionData } from "../../models/bits/action";
 import type { BonusData } from "../../models/bits/bonus";
 import type { SourceData, SourceDataType } from "../../source-template";
@@ -66,7 +65,7 @@ export function BONUS(): BonusData {
 export function ACTION(): ActionData {
   return {
     name: "New action",
-    lid: "act_" + nanoid(),
+    lid: "act_" + foundry.utils.randomID(),
     activation: ActivationType.Quick,
     detail: DEFAULT_DESCRIPTION,
     // confirm: ["CONFIRM"],
@@ -89,7 +88,7 @@ export function ACTION(): ActionData {
 
 export function COUNTER(): CounterData {
   return {
-    lid: "count_" + nanoid(),
+    lid: "count_" + foundry.utils.randomID(),
     name: "New Counter",
     min: 1,
     max: 6,

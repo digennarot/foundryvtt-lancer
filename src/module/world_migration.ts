@@ -4,11 +4,9 @@ import { LancerActor } from "./actor/lancer-actor";
 import { LCPManager } from "./apps/lcp-manager/lcp-manager";
 import { clearCompendiumData, importCP } from "./comp-builder";
 import { LANCER } from "./config";
-import { EntryType } from "./enums";
 import { LancerItem } from "./item/lancer-item";
 import { LancerTokenDocument } from "./token";
 import { generateStunnedEffect } from "./models/items/status";
-import { get_pack, get_pack_id } from "./util/doc";
 import { getBaseContentPack } from "./util/lcps";
 import { version as coreUpdate } from "@massif/lancer-data/package.json";
 
@@ -176,13 +174,6 @@ export async function migrateCompendium(pack: Compendium) {
   await pack.configure({ locked: false });
 
   if (pack.locked) return ui.notifications.error(`Could not migrate ${pack.collection}: unable to unlock`);
-
-  // Destroy packs we no longer support
-  let name = pack.metadata.name;
-  if (["sitrep", "environment", "faction", "tag", "quirk", "manufacturer"].includes(name)) {
-    await pack.deleteCompendium();
-    return;
-  }
 
   await pack.migrate({ notify: false });
 
@@ -361,45 +352,5 @@ export async function migrateTokenDocument(token: LancerTokenDocument): Promise<
   } catch (e) {
     console.error(`Error while migrating token [${token.id} | ${token.name}]:`, e);
     return {};
-  }
-}
-
-/**
- * Migrate pre 2.0 Compendium structure to the post-2.0 structure.
- * This operates on ALL compendiums that correspond to the old format and migrates them without confirmation
- */
-export async function migrateCompendiumStructure() {
-  await Promise.all(Object.values(EntryType).map(v => game.packs.get(`world.${v}`)?.configure({ locked: false })));
-
-  // Delete all empty packs
-  await Promise.all(
-    Object.values(EntryType).map(v => {
-      const p = game.packs.get(`world.${v}`);
-      if (p && p.index.contents.length == 0) return p.deleteCompendium();
-    })
-  );
-
-  const ets = Object.values(EntryType);
-  for (let et of ets) {
-    const documents = (await game.packs.get(`world.${et}`)?.getDocuments()) ?? [];
-    console.log(`Moving ${documents.length} ${et} documents`);
-    if (documents.length === 0) continue;
-    const pack = await get_pack(et);
-    const folder: Folder | undefined = [EntryType.NPC, EntryType.STATUS].includes(et)
-      ? undefined
-      : (pack.folders.find(f => f.getFlag(game.system.id, "entrytype") === et) ??
-        (await Folder.create(
-          {
-            name: game.i18n.localize(`TYPES.${pack.metadata.type}.${et}`),
-            type: pack.metadata.type,
-            [`flags.${game.system.id}.entrytype`]: et,
-          },
-          { pack: get_pack_id(et) }
-        )));
-    const doc_data = documents.map(d => ({ ...d.toObject(), folder: folder?.id }));
-    const doc_class = documents[0].documentName;
-
-    await CONFIG[doc_class].documentClass.createDocuments(doc_data, { pack: get_pack_id(et) });
-    await game.packs.get(`world.${et}`)?.deleteCompendium();
   }
 }

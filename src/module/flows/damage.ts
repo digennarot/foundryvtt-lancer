@@ -709,9 +709,8 @@ export async function rollDamageCallback(event: JQuery.ClickEvent) {
 }
 
 /**
- * This function is attached to damage application buttons in chat. It performs calls
- * LancerActor.damageCalc to calculate and apply the final damage, and sets a flag
- * on the chat message to indicate the damage for this target has been applied.
+ * This function is attached to damage application buttons in chat. It calls
+ * LancerActor.damageCalc to calculate and apply the final damage.
  * @param event Click event on a button in a chat message
  */
 export async function applyDamage(event: JQuery.ClickEvent) {
@@ -753,8 +752,6 @@ export async function applyDamage(event: JQuery.ClickEvent) {
     multiple = Number.isNaN(multiple) ? 1 : multiple;
   }
   const addBurn = data.addBurn === "true";
-  const isCrit = data.crit === "true";
-  const isHit = data.hit === "true";
   const target = await fromUuid(data.target);
   if (!target || !(target instanceof LancerTokenDocument)) {
     ui.notifications?.error("Invalid target UUID for damage application");
@@ -773,6 +770,12 @@ export async function applyDamage(event: JQuery.ClickEvent) {
   // Find target-specific damage data
   const targetDamage = hydratedDamageTargets.find(tdr => tdr?.target?.uuid === data.target);
   if (!targetDamage) return;
+
+  // One application per rendered button: a double-click must not hit twice. Undo is on the damage message.
+  const button = event.currentTarget as HTMLElement;
+  if (button.dataset.applied) return;
+  button.dataset.applied = "true";
+  button.classList.add("disabled");
 
   // Apply the damage to the target
   await actor.damageCalc(
@@ -799,6 +802,11 @@ export async function undoDamage(event: JQuery.ClickEvent) {
   }
   if (!target.isOwner) {
     ui.notifications?.error("You cannot undo damage to an actor you do not own");
+    return;
+  }
+  // The undo button is only removed by editing the message; without that right, undo could be repeated
+  if (!chatMessage.canUserModify(game.user!, "update")) {
+    ui.notifications?.error("You cannot undo damage from a message you cannot edit");
     return;
   }
   const overshieldDelta = parseInt(event.currentTarget.dataset.overshieldDelta);

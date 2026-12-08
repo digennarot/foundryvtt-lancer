@@ -1,7 +1,7 @@
 // Import TypeScript modules
 import { LancerActor } from "../actor/lancer-actor";
 import { AccDiffHudData, type AccDiffHudDataSerialized, type RollModifier } from "../apps/acc_diff";
-import { openSlidingHud } from "../apps/slidinghud";
+import { quickRollHud } from "../apps/quick-roll";
 import { LANCER } from "../config";
 import { AttackType, RangeType, WeaponType } from "../enums";
 import { checkForHit } from "../helpers/automation/targeting";
@@ -410,7 +410,7 @@ export async function showAttackHUD(
 ): Promise<boolean> {
   if (!state.data) throw new TypeError(`Attack flow state missing!`);
   try {
-    state.data.acc_diff = await openSlidingHud("attack", state.data.acc_diff!);
+    state.data.acc_diff = await quickRollHud("attack", state.data.acc_diff!);
     state.data.grit = state.data.acc_diff.base.grit;
     state.data.flat_bonus = state.data.acc_diff.base.flatBonus;
     state.data.is_smart = state.data.acc_diff.weapon.smart;
@@ -446,10 +446,7 @@ export async function rollAttacks(
         let attack_roll = await new Roll(targetingData.roll).evaluate();
         attack_roll.dice.forEach(d => (d.options.rollOrder = 1));
         const attack_tt = await attack_roll.getTooltip();
-
-        if (targetingData.usedLockOn && game.user!.isGM) {
-          actor?.effectHelper.removeActiveEffect("lockon");
-        }
+        // Lock On is consumed by the createChatMessage hook below, once the card exists
 
         return {
           attack: { roll: attack_roll, tt: attack_tt },
@@ -536,8 +533,8 @@ Hooks.on("createChatMessage", async (cm, options, id) => {
   const atkData = cm.getFlag(game.system.id, "attackData");
   if (!atkData || !atkData.targets) return;
   atkData.targets.forEach(target => {
-    // Find the target in this scene
-    const tokenActor = game.canvas.scene?.tokens.find(token => token.uuid === target.uuid)?.actor;
+    // By uuid, not the viewed scene: the GM may be looking at another one
+    const tokenActor = (fromUuidSync(target.uuid) as TokenDocument | null)?.actor as LancerActor | null | undefined;
     if (!tokenActor) return;
     const statusToApply = [];
     const statusToRemove = [];

@@ -1,5 +1,4 @@
 // TODO: This needs a complete once-over as a lot of the stuff in here appears broken
-import { nanoid } from "nanoid";
 import type { LancerActor } from "../actor/lancer-actor";
 import type {
   PackedMechData,
@@ -147,7 +146,7 @@ function handleNPCExport(actor: LancerActor) {
   };
 
   const exportNPC: FakePackedNPC = {
-    id: nanoid(),
+    id: foundry.utils.randomID(),
     class: cla?.id ?? "",
     tier: data.tier_num,
     name: data.name,
@@ -195,7 +194,7 @@ function handlePilotExport(actor: LancerActor) {
 
   // Pilot Loadout
   const pilotLoadout: PackedPilotLoadoutData = {
-    id: nanoid(),
+    id: foundry.utils.randomID(),
     name: "Primary",
     armor: items
       .filter((item): item is Item.OfType<"pilot_armor"> => item.type === "pilot_armor")
@@ -234,7 +233,7 @@ function handlePilotExport(actor: LancerActor) {
     extendedGear: [],
   };
   const mechLoadout: PackedMechLoadoutData = {
-    id: nanoid(),
+    id: foundry.utils.randomID(),
     name: "Primary",
     systems: items
       .filter(item => item.type === "mech_system" && !item.integrated)
@@ -271,7 +270,7 @@ function handlePilotExport(actor: LancerActor) {
 
   const frame = items.find(item => item.type === "frame");
   const exportPilot: PackedPilotData = {
-    id: nanoid(),
+    id: foundry.utils.randomID(),
     name: pilot.name,
     callsign: pilot.callsign,
     level: pilot.level,
@@ -313,7 +312,7 @@ function handlePilotExport(actor: LancerActor) {
     loadout: pilotLoadout,
     mechs: [
       {
-        id: nanoid(),
+        id: foundry.utils.randomID(),
         name: mech.name,
         frame: frame ? frame.system.id : undefined,
         active: true,

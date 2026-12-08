@@ -1,5 +1,4 @@
 // Import TypeScript modules
-import { nanoid } from "nanoid";
 import type { LancerActor } from "../actor/lancer-actor";
 
 /**
@@ -7,7 +6,7 @@ import type { LancerActor } from "../actor/lancer-actor";
  */
 // TODO: Indexed types for templates
 export async function renderTemplateStep(actor: LancerActor, template: string, templateData: any, flags?: any) {
-  templateData._uuid = nanoid();
+  templateData._uuid = foundry.utils.randomID();
 
   const html = await foundry.applications.handlebars.renderTemplate(template, templateData);
 

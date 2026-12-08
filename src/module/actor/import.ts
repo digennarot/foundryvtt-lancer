@@ -356,6 +356,17 @@ export async function importCCv3(
     return;
   }
 
+  // Ask before clearing: cancelling here must leave the pilot untouched
+  let selectedLoadout = 0;
+  if (data.loadouts && data.loadouts.length > 1) {
+    try {
+      selectedLoadout = Number(await promptLoadoutSelection(data.loadouts.map(l => l.name)));
+    } catch {
+      console.log(`${lp} User cancelled pilot import`);
+      return;
+    }
+  }
+
   if (clearFirst) {
     await clearPilotEmbeddedDocuments(pilot);
   }
@@ -380,21 +391,12 @@ export async function importCCv3(
     // --- Pilot ---
     const pilotItemUpdates: any = [];
     const pilotItemPool = [...pilot.items.contents];
-    let selectedLoadout = 0;
 
     // Get the object by LIDs first or create from scratch using CC data
     const gears: string[] = [];
     const armors: string[] = [];
     const weapons: string[] = [];
     if (data.loadouts) {
-      try {
-        if (data.loadouts.length > 1)
-          selectedLoadout = Number(await promptLoadoutSelection(data.loadouts.map(l => l.name)));
-      } catch {
-        console.log(`${lp} User cancelled pilot import`);
-        return;
-      }
-
       let flatData: ((PackedPilotEquipmentState & PackedPilotEquipmentWrapper) | null)[];
 
       // Gear
@@ -519,7 +521,7 @@ export async function importCCv3(
     // Skills
     for (const item of data.skills) {
       if ("custom" in item && item.custom) {
-        pilot.createEmbeddedDocuments("Item", [
+        await pilot.createEmbeddedDocuments("Item", [
           {
             type: EntryType.SKILL,
             name: item.id ?? "Custom Skill",

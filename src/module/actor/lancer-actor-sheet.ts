@@ -31,6 +31,7 @@ import {
   handleUsesInteraction,
 } from "../helpers/refs";
 import { LancerItem } from "../item/lancer-item";
+import { setQuickRoll } from "../apps/quick-roll";
 import { lookupOwnedDeployables } from "../util/lid";
 import { LancerActor, type LancerActorType } from "./lancer-actor";
 const lp = LANCER.log_prefix;
@@ -41,6 +42,8 @@ const lp = LANCER.log_prefix;
 export class LancerActorSheet<T extends LancerActorType> extends foundry.appv1.sheets.ActorSheet<ActorSheet.Options> {
   // Tracks collapse state between renders
   protected collapse_handler = new CollapseHandler();
+  // Quick-roll bar state; lives on the sheet so it survives re-renders but not reopening
+  protected quickRoll = { net: 0, consumeLockOn: true, overcharge: false };
 
   static get defaultOptions(): ActorSheet.Options {
     return foundry.utils.mergeObject(super.defaultOptions, {
@@ -302,7 +305,49 @@ export class LancerActorSheet<T extends LancerActorType> extends foundry.appv1.s
     });
   }
 
+  _renderQuickRollBar(html: JQuery) {
+    const q = this.quickRoll;
+    const nets = [-2, -1, 0, 1, 2];
+    const bar = $(`<div class="lancer-quick-roll flexrow" style="flex:0 0 auto;align-items:center;gap:4px;padding:2px 4px">
+      <span data-tooltip="Click: HUD prefilled. Shift+Click: roll now with 0 Acc/Diff">Acc/Diff</span>
+      ${nets.map(n => `<button type="button" data-net="${n}" aria-pressed="${n === q.net}" style="flex:0 0 2.5em${n === q.net ? ";font-weight:bold;outline:1px solid" : ""}">${n > 0 ? "+" : ""}${n}</button>`).join("")}
+      <label><input type="checkbox" data-quick="consumeLockOn" ${q.consumeLockOn ? "checked" : ""}> Lock On</label>
+      ${this.actor.is_mech() ? `<label><input type="checkbox" data-quick="overcharge" ${q.overcharge ? "checked" : ""}> Overcharge</label>` : ""}
+    </div>`);
+    bar.find("button[data-net]").on("click", ev => {
+      q.net = Number(ev.currentTarget.dataset.net);
+      this._renderQuickRollBar(bar); // cheap re-draw of the bar only
+    });
+    bar.find("input[data-quick]").on("change", ev => {
+      ev.stopPropagation(); // not a form field: keep it away from submitOnChange
+      const input = ev.currentTarget as HTMLInputElement;
+      q[input.dataset.quick as "consumeLockOn" | "overcharge"] = input.checked;
+    });
+    // Called with the old bar on re-draw, otherwise with the sheet html
+    if (html.hasClass("lancer-quick-roll")) html.replaceWith(bar);
+    else html.find(".sheet-header").first().after(bar);
+  }
+
+  /** Stages the quick-roll bar values for the flow the click is about to start. Shift skips the HUD with 0 Acc/Diff. */
+  async _stageQuickRoll(ev: JQuery.TriggeredEvent) {
+    const q = this.quickRoll;
+    if (ev.shiftKey) return setQuickRoll({ accuracy: 0, difficulty: 0, consumeLockOn: false, skipHud: true });
+    if (q.overcharge && this.actor.is_mech()) {
+      q.overcharge = false; // one-shot: it costs heat
+      this.render();
+      await this.actor.beginOverchargeFlow();
+    }
+    setQuickRoll({
+      accuracy: Math.max(q.net, 0),
+      difficulty: Math.max(-q.net, 0),
+      consumeLockOn: q.consumeLockOn,
+      skipHud: false,
+    });
+  }
+
   _activateFlowListeners(html: JQuery) {
+    this._renderQuickRollBar(html);
+
     // Basic flow buttons
     let actorFlows = html.find(".lancer-flow-button");
     actorFlows.on("click", ev => {
@@ -349,7 +394,7 @@ export class LancerActorSheet<T extends LancerActorType> extends foundry.appv1.s
 
     // Stat rollers
     let statRollers = html.find(".roll-stat");
-    statRollers.on("click", ev => {
+    statRollers.on("click", async ev => {
       ev.stopPropagation(); // Avoids triggering parent event handlers
       const el = $(ev.currentTarget).closest("[data-uuid]")[0] as HTMLElement;
 
@@ -357,30 +402,36 @@ export class LancerActorSheet<T extends LancerActorType> extends foundry.appv1.s
       if (!statPath) throw Error("No stat path found!");
 
       const actor = this.actor as LancerActor;
-      actor.beginStatFlow(statPath);
+      await this._stageQuickRoll(ev);
+      await actor.beginStatFlow(statPath);
+      setQuickRoll(null); // a flow that stopped before its HUD must not leak presets into the next roll
     });
 
     // Weapon rollers
     let weaponRollers = html.find(".roll-attack");
-    weaponRollers.on("click", ev => {
+    weaponRollers.on("click", async ev => {
       if (!ev.currentTarget) return; // No target, let other handlers take care of it.
       ev.stopPropagation();
 
       const weaponElement = $(ev.currentTarget).closest("[data-uuid]")[0] as HTMLElement;
       const weaponId = weaponElement.dataset.uuid;
       const weapon = LancerItem.fromUuidSync(weaponId ?? "", `Invalid weapon ID: ${weaponId}`);
-      weapon.beginWeaponAttackFlow();
+      await this._stageQuickRoll(ev);
+      await weapon.beginWeaponAttackFlow();
+      setQuickRoll(null);
     });
 
     let techRollers = html.find(".roll-tech");
-    techRollers.on("click", ev => {
+    techRollers.on("click", async ev => {
       if (!ev.currentTarget) return; // No target, let other handlers take care of it.
       ev.stopPropagation();
 
       const techElement = $(ev.currentTarget).closest("[data-uuid]")[0] as HTMLElement;
       const techId = techElement.dataset.uuid;
       const techItem = LancerItem.fromUuidSync(techId ?? "", `Invalid weapon ID: ${techId}`);
-      techItem.beginTechAttackFlow();
+      await this._stageQuickRoll(ev);
+      await techItem.beginTechAttackFlow();
+      setQuickRoll(null);
     });
 
     let damageRollers = html.find(".roll-damage");

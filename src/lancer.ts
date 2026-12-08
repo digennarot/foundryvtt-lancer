@@ -798,7 +798,7 @@ async function doMigration() {
       { permanent: true }
     );
     return;
-  } else if (needsMigrate == "yes" && game.user!.isGM) {
+  } else if (needsMigrate == "yes" && game.users.activeGM?.isSelf) {
     // Print the update message to chat
     printUpdateMessage();
     await migrations.migrateWorld();
