@@ -15,8 +15,8 @@ Questo repository è una versione modificata del sistema Lancer per FoundryVTT, 
 ### Installazione
 
 1. In Foundry, apri **Game Systems → Install System**.
-2. Incolla nel campo **Manifest URL** l'indirizzo del `system.json` dell'ultima release di questo repository:
-   `https://github.com/digennarot/foundryvtt-lancer/releases/latest/download/system.json`
+2. Incolla nel campo **Manifest URL** l'indirizzo del `system.json` di questo repository (sempre allineato all'ultima release):
+   `https://raw.githubusercontent.com/digennarot/foundryvtt-lancer/master/src/system.json`
 3. Clicca **Install**.
 
 In alternativa, scarica lo zip dalla pagina [Releases](https://github.com/digennarot/foundryvtt-lancer/releases) ed estrailo in `Data/systems/lancer`.
@@ -60,8 +60,8 @@ This repository is a modified version of the Lancer system for FoundryVTT, porte
 ### Installation
 
 1. In Foundry, open **Game Systems → Install System**.
-2. Paste the latest release manifest of this repository into **Manifest URL**:
-   `https://github.com/digennarot/foundryvtt-lancer/releases/latest/download/system.json`
+2. Paste this repository's manifest (kept in sync with the latest release) into **Manifest URL**:
+   `https://raw.githubusercontent.com/digennarot/foundryvtt-lancer/master/src/system.json`
 3. Click **Install**.
 
 Or download the zip from [Releases](https://github.com/digennarot/foundryvtt-lancer/releases) and extract it to `Data/systems/lancer`.
