@@ -97,8 +97,12 @@ export async function migrateWorld() {
   // Build core data if it is missing
   if (foundry.utils.isNewerVersion("0.0.0", game.settings.get(game.system.id, LANCER.setting_core_data))) {
     const coreData = await getBaseContentPack();
-    await importCP(coreData.cp);
-    await game.settings.set(game.system.id, LANCER.setting_core_data, coreData.availableVersion);
+    try {
+      await importCP(coreData.cp);
+      await game.settings.set(game.system.id, LANCER.setting_core_data, coreData.availableVersion);
+    } catch {
+      // importCP already notified the GM; core data can be installed later from the LCP manager
+    }
   }
 
   function reduceScene(total: number, scene: Scene.Implementation) {

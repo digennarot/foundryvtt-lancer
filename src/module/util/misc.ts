@@ -107,17 +107,15 @@ export function tokenDocFromUuidSync(
 }
 
 /**
- * Utility function to check if the user owns an actor. for a GM this will only return true if there is no currently
- * connected player which has ownership of this actor. This is useful for determining if the GM should receive a prompt
- * for some action on behalf of that actor (structure, burn check, etc...).
+ * Picks exactly one connected user to handle prompts for an actor (structure, burn check, etc...): the first active
+ * player owner by id, else the active GM. Every client calls this, so only one of them may get true.
  * @param actor The actor to check ownership of
- * @returns True if the user owns the actor, false otherwise
+ * @returns True if this client is the one that should act for the actor
  */
 export function userOwnsActor(actor: LancerActor): boolean {
-  return (
-    actor.isOwner &&
-    !(game.users?.players.some(u => u.active && actor.testUserPermission(u, "OWNER")) && game.user?.isGM)
-  );
+  const owners = game.users!.players.filter(u => u.active && actor.testUserPermission(u, "OWNER"));
+  const chosen = owners.sort((a, b) => a.id!.localeCompare(b.id!))[0] ?? game.users!.activeGM;
+  return !!chosen?.isSelf;
 }
 
 export async function tokenScrollText(

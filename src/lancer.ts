@@ -407,7 +407,7 @@ Hooks.once("ready", async function () {
     if (!item.is_status()) return;
     await LancerActiveEffect.updateIcons();
   };
-  Hooks.on("itemCreated", _updateIcons);
+  Hooks.on("createItem", _updateIcons);
   Hooks.on("deleteItem", _updateIcons);
   Hooks.on("updateItem", _updateIcons);
 });
@@ -775,17 +775,18 @@ async function doMigration() {
     const lcpTour: Tour | undefined = game.tours.get(`${game.system.id}.lcp`);
     if (!lcpTour) {
       console.error(`${lp} LCP manager tour not found.`);
-      return;
+    } else {
+      await lcpTour.reset();
+      // Ask to show LCP manager tour. Do not await, let it sit in the background
+      // while the rest of the migration work proceeds.
+      promptLCPManagerTour();
     }
-    await lcpTour.reset();
-    // Ask to show LCP manager tour. Do not await, let it sit in the background
-    // while the rest of the migration work proceeds.
-    promptLCPManagerTour();
   }
 
   // Determine whether a system migration  is needed
   let needsMigrate = await versionCheck();
   if (needsMigrate == "first_run") {
+    if (!game.users.activeGM?.isSelf) return; // world settings and the setup dialog are the GM's job
     game.settings.set(game.system.id, LANCER.setting_migration_version, game.system.version);
     await promptInstallCoreData();
   } else if (needsMigrate == "too_old") {

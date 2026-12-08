@@ -1,6 +1,7 @@
 import { LANCER, replaceDefaultResource } from "../config";
-import { DamageType, EntryType } from "../enums";
+import { EntryType } from "../enums";
 import { AppliedDamage } from "./damage-calc";
+import { computeDamage } from "./damage-math";
 import type { SystemTemplates } from "../system-template";
 import {
   type LancerBOND,
@@ -26,7 +27,6 @@ import { FullRepairFlow } from "../flows/full-repair";
 import { StatRollFlow } from "../flows/stat";
 import { OverchargeFlow } from "../flows/overcharge";
 import { NPCRechargeFlow } from "../flows/npc";
-import * as lancer_data from "@massif/lancer-data";
 import { StabilizeFlow } from "../flows/stabilize";
 import { rollEvalSync, tokenScrollText, type TokenScrollTextOptions } from "../util/misc";
 import { BurnFlow } from "../flows/burn";
@@ -92,91 +92,41 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
     damage: AppliedDamage,
     { multiple = 1, ap = false, paracausal = false, addBurn = true }
   ): Promise<number> {
-    const armoredDamageTypes = [
-      DamageType.Kinetic,
-      DamageType.Energy,
-      DamageType.Explosive,
-      DamageType.Variable,
-    ] as const;
-    const apDamageTypes = [DamageType.Burn, DamageType.Heat] as const;
     // Promises for async tasks that happen as a result of this damage calculation
     const taskPromises: Promise<any>[] = [];
     const tokenId = this.token?.id;
+    // Pre-damage values for undo: a structure/overheat roll triggered by this damage resets HP/heat
+    const undoBefore =
+      `data-hp-before="${this.system.hp.value}"` +
+      (this.is_mech() || this.is_npc()
+        ? ` data-heat-before="${this.system.heat.value}" data-structure-before="${this.system.structure.value}" data-stress-before="${this.system.stress.value}"`
+        : "");
 
     let changes = {} as Record<string, number>;
 
-    // Damage multipliers - exposed and whichever multiple chosen by the user
-    const exposed = this.system.statuses.exposed;
-    // Ensure the multiple is valid, default to 1x
-    if (![0.5, 1, 2].includes(multiple)) multiple = 1;
-    const resistAll = multiple === 0.5;
-
-    // Entities without Heat Caps take Energy Damage instead
-    if (!this.hasHeatcap()) {
-      damage.Energy += damage.Heat;
-      damage.Heat = 0;
-    }
-
-    // Step 0: 2x multiplier doubles everything
-    if (multiple === 2) {
-      for (const d of Object.values(DamageType)) {
-        damage[d] *= 2;
-      }
-    }
-
-    // Step 1: Exposed doubles non-burn, non-heat damage
-    if (exposed) {
-      armoredDamageTypes.forEach(d => Math.ceil((damage[d] *= 2)));
-    }
-
-    /**
-     * Step 2: Reduce damage due to armor.
-     * Step 3: Reduce damage due to resistance.
-     * Armor favors the defender: it is spent on non-resisted damage first.
-     */
-    if (!paracausal && !this.system.statuses.shredded) {
-      const resistArmorDamage = armoredDamageTypes.filter(t => resistAll || this.system.resistances[t.toLowerCase()]);
-      const normalArmorDamage = armoredDamageTypes.filter(t => !resistArmorDamage.includes(t));
-      const resistApDamage = apDamageTypes.filter(t => resistAll || this.system.resistances[t.toLowerCase()]);
-      let armor = ap ? 0 : this.system.armor;
-      let leftoverArmor: number; // Temp 'storage' variable for tracking used armor
-
-      // Deduct Armor from non-resisted damages first
-      for (const t of normalArmorDamage) {
-        leftoverArmor = Math.max(armor - damage[t], 0);
-        damage[t] = Math.max(damage[t] - armor, 0);
-        armor = leftoverArmor;
-      }
-
-      // Deduct Armor from resisted damage
-      for (const t of resistArmorDamage) {
-        leftoverArmor = Math.max(armor - damage[t], 0);
-        // Always round up to nearest integer
-        damage[t] = Math.ceil(Math.max(damage[t] - armor, 0) / 2);
-        armor = leftoverArmor;
-      }
-
-      // Resist Burn & Heat, unaffected by Armor
-      for (const t of resistApDamage) {
-        // Always round up to nearest integer
-        damage[t] = Math.ceil(damage[t] / 2);
-      }
-    }
+    const result = computeDamage(
+      damage,
+      {
+        armor: this.system.armor,
+        resistances: this.system.resistances,
+        exposed: this.system.statuses.exposed,
+        shredded: this.system.statuses.shredded,
+        hasHeatcap: this.hasHeatcap(),
+        overshield: this.system.overshield.value,
+      },
+      { multiple, ap, paracausal }
+    );
+    Object.assign(damage, result.damage);
+    const { totalDamage, overshieldUsed } = result;
 
     // Only set heat on items that have it
     if (this.hasHeatcap()) {
       changes["system.heat.value"] = this.system.heat.value + damage.Heat;
     }
 
-    const armorDamage = Math.ceil(damage.Kinetic + damage.Energy + damage.Explosive + damage.Variable);
-    let totalDamage = armorDamage + damage.Burn;
-    let overshieldUsed = 0;
     // Reduce Overshield first
     if (this.system.overshield.value) {
-      overshieldUsed = Math.min(this.system.overshield.value, totalDamage);
-      const leftoverOvershield = Math.max(this.system.overshield.value - totalDamage, 0);
-      totalDamage = Math.max(totalDamage - this.system.overshield.value, 0);
-      changes["system.overshield.value"] = leftoverOvershield;
+      changes["system.overshield.value"] = this.system.overshield.value - overshieldUsed;
     }
 
     // Finally reduce HP by remaining damage
@@ -232,6 +182,7 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
         data-burn-delta="${damage.Burn}"
         data-heat-delta="${damage.Heat}"
         data-add-burn="${addBurn}"
+        ${undoBefore}
       >
         <i class="fas fa-undo"></i>
       </a>
@@ -315,7 +266,8 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
 
     if (this.is_pilot()) {
       this.system.grit = Math.ceil(this.system.level / 2);
-      this.system.hp.max = lancer_data.rules.base_pilot_hp + this.system.grit;
+      // Base pilot HP from @massif/lancer-data rules; importing the package here would load ~600 KB at startup
+      this.system.hp.max = 6 + this.system.grit;
       this.system.bond = (this.items.find(i => i.is_bond()) ?? null) as unknown as LancerBOND | null;
       this.system.size = 0.5;
       this.system.sensor_range = 5;
@@ -1141,10 +1093,10 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
 }
 
 // Typeguards
-export type LancerPILOT = LancerActor<EntryType.PILOT>;
-export type LancerMECH = LancerActor<EntryType.MECH>;
-export type LancerNPC = LancerActor<EntryType.NPC>;
-export type LancerDEPLOYABLE = LancerActor<EntryType.DEPLOYABLE>;
+export type LancerPILOT = Actor.OfType<EntryType.PILOT>;
+export type LancerMECH = Actor.OfType<EntryType.MECH>;
+export type LancerNPC = Actor.OfType<EntryType.NPC>;
+export type LancerDEPLOYABLE = Actor.OfType<EntryType.DEPLOYABLE>;
 
 export type LancerActorType = EntryType.MECH | EntryType.DEPLOYABLE | EntryType.NPC | EntryType.PILOT;
 export const ACTOR_TYPES: LancerActorType[] = [EntryType.MECH, EntryType.DEPLOYABLE, EntryType.NPC, EntryType.PILOT];

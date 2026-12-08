@@ -58,6 +58,7 @@ export async function importCP(
   progress_callback?: (done: number, out_of: number) => void
 ): Promise<void> {
   await setAllLock(false);
+  let unhook = () => {};
 
   try {
     // Stub in a progress callback so we don't have to null check it all the time
@@ -111,6 +112,10 @@ export async function importCP(
     };
     Hooks.on("createItem", progress_hook);
     Hooks.on("createActor", progress_hook);
+    unhook = () => {
+      Hooks.off("createItem", progress_hook);
+      Hooks.off("createActor", progress_hook);
+    };
 
     let context: UnpackContext = {
       createdDeployables: [],
@@ -243,10 +248,7 @@ export async function importCP(
       newTagConfig[t.lid] = t;
       progress_callback(transmitCount, totalItems);
     }
-    game.settings.set(game.system.id, LANCER.setting_tag_config, newTagConfig);
-
-    Hooks.off("createItem", progress_hook);
-    Hooks.off("createActor", progress_hook);
+    await game.settings.set(game.system.id, LANCER.setting_tag_config, newTagConfig);
 
     // Finish by forcing all packs to re-prepare
     for (let p of packTypes) {
@@ -255,8 +257,12 @@ export async function importCP(
     progress_callback(transmitCount, totalItems);
   } catch (err) {
     console.error(err);
+    ui.notifications?.error(`LCP import failed: ${(err as Error)?.message ?? err}. See the console for details.`);
+    throw err; // callers must not record a half-written import as installed
+  } finally {
+    unhook();
+    await setAllLock(true);
   }
-  await setAllLock(true);
 }
 
 // Lock/Unlock all packs

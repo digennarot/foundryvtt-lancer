@@ -829,6 +829,26 @@ export async function undoDamage(event: JQuery.ClickEvent) {
   if (target.is_mech() || target.is_npc() || target.is_deployable()) {
     updateData.system["heat.value"] = target.system.heat.value - heatDelta;
   }
+  // A structure/overheat roll since this damage reset HP/heat, so deltas no longer apply: restore the counters
+  const ds = event.currentTarget.dataset;
+  if ((target.is_mech() || target.is_npc()) && ds.structureBefore !== undefined) {
+    const structureBefore = parseInt(ds.structureBefore);
+    const stressBefore = parseInt(ds.stressBefore);
+    let rolled = false;
+    if (target.system.structure.value < structureBefore) {
+      updateData.system["structure.value"] = structureBefore;
+      updateData.system["hp.value"] = parseInt(ds.hpBefore);
+      rolled = true;
+    }
+    if (target.system.stress.value < stressBefore) {
+      updateData.system["stress.value"] = stressBefore;
+      updateData.system["heat.value"] = parseInt(ds.heatBefore);
+      rolled = true;
+    }
+    if (rolled) {
+      ui.notifications?.warn("Structure/stress restored. Revert any structure or overheat table result by hand.");
+    }
+  }
   const cmDoc = new DOMParser().parseFromString(chatMessage.content, "text/html");
   cmDoc.querySelectorAll(".lancer-damage-undo").forEach((el: Element) => el.remove());
   cmDoc.querySelectorAll("span").forEach((el: Element) => el.classList.add("strikethrough"));

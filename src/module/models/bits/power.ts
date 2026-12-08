@@ -70,14 +70,13 @@ export function fixupPowerUses(power: PowerData): PowerData {
   }
   if (!power.uses) fixed.uses = parsePowerUses(power.frequency);
   if (!fixed.uses) return fixed;
-  try {
-    const max = parseInt(parts[0]);
-    fixed.uses = {
-      min: fixed.uses.min ?? 0,
-      max,
-      value: fixed.uses.value ?? max,
-    };
-  } catch (e) {}
+  const max = parseInt(parts[0]);
+  if (Number.isNaN(max)) return fixed;
+  fixed.uses = {
+    min: fixed.uses.min ?? 0,
+    max,
+    value: fixed.uses.value ?? max,
+  };
   return fixed;
 }
 

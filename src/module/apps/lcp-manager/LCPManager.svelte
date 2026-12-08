@@ -118,7 +118,13 @@
     updateProgressBar(0, 1);
     console.log(`${lp} Starting import of ${cp.manifest.name} v${cp.manifest.version}.`);
     console.log(`${lp} Parsed content pack:`, cp);
-    await importCP(cp, (x, y) => updateProgressBar(x, y));
+    try {
+      await importCP(cp, (x, y) => updateProgressBar(x, y));
+    } catch {
+      importing = false;
+      importingLcp = null;
+      return; // importCP already notified; don't record this LCP as installed
+    }
     updateProgressBar(1, 1);
     console.log(`${lp} Import of ${cp.manifest.name} v${cp.manifest.version} complete.`);
     importing = false;

@@ -32,7 +32,7 @@ export class StatusModel extends LancerDataModel<StatusModelSchema, Item.Impleme
     return super.migrateData(data);
   }
 
-  async _preCreate(
+  protected async _preCreate(
     ...[data, options, user]: Parameters<
       LancerDataModel<foundry.data.fields.DataSchema, Item.Implementation>["_preCreate"]
     >

@@ -714,24 +714,24 @@ export class LancerItem<out SubType extends Item.SubType = Item.SubType> extends
   }
 }
 
-export type LancerCORE_BONUS = LancerItem<EntryType.CORE_BONUS>;
-export type LancerFRAME = LancerItem<EntryType.FRAME>;
-export type LancerLICENSE = LancerItem<EntryType.LICENSE>;
-export type LancerMECH_SYSTEM = LancerItem<EntryType.MECH_SYSTEM>;
-export type LancerMECH_WEAPON = LancerItem<EntryType.MECH_WEAPON>;
-export type LancerNPC_CLASS = LancerItem<EntryType.NPC_CLASS>;
-export type LancerNPC_FEATURE = LancerItem<EntryType.NPC_FEATURE>;
-export type LancerNPC_TEMPLATE = LancerItem<EntryType.NPC_TEMPLATE>;
-export type LancerORGANIZATION = LancerItem<EntryType.ORGANIZATION>;
-export type LancerPILOT_ARMOR = LancerItem<EntryType.PILOT_ARMOR>;
-export type LancerPILOT_GEAR = LancerItem<EntryType.PILOT_GEAR>;
-export type LancerPILOT_WEAPON = LancerItem<EntryType.PILOT_WEAPON>;
-export type LancerRESERVE = LancerItem<EntryType.RESERVE>;
-export type LancerSKILL = LancerItem<EntryType.SKILL>;
-export type LancerSTATUS = LancerItem<EntryType.STATUS>;
-export type LancerTALENT = LancerItem<EntryType.TALENT>;
-export type LancerBOND = LancerItem<EntryType.BOND>;
-export type LancerWEAPON_MOD = LancerItem<EntryType.WEAPON_MOD>;
+export type LancerCORE_BONUS = Item.OfType<EntryType.CORE_BONUS>;
+export type LancerFRAME = Item.OfType<EntryType.FRAME>;
+export type LancerLICENSE = Item.OfType<EntryType.LICENSE>;
+export type LancerMECH_SYSTEM = Item.OfType<EntryType.MECH_SYSTEM>;
+export type LancerMECH_WEAPON = Item.OfType<EntryType.MECH_WEAPON>;
+export type LancerNPC_CLASS = Item.OfType<EntryType.NPC_CLASS>;
+export type LancerNPC_FEATURE = Item.OfType<EntryType.NPC_FEATURE>;
+export type LancerNPC_TEMPLATE = Item.OfType<EntryType.NPC_TEMPLATE>;
+export type LancerORGANIZATION = Item.OfType<EntryType.ORGANIZATION>;
+export type LancerPILOT_ARMOR = Item.OfType<EntryType.PILOT_ARMOR>;
+export type LancerPILOT_GEAR = Item.OfType<EntryType.PILOT_GEAR>;
+export type LancerPILOT_WEAPON = Item.OfType<EntryType.PILOT_WEAPON>;
+export type LancerRESERVE = Item.OfType<EntryType.RESERVE>;
+export type LancerSKILL = Item.OfType<EntryType.SKILL>;
+export type LancerSTATUS = Item.OfType<EntryType.STATUS>;
+export type LancerTALENT = Item.OfType<EntryType.TALENT>;
+export type LancerBOND = Item.OfType<EntryType.BOND>;
+export type LancerWEAPON_MOD = Item.OfType<EntryType.WEAPON_MOD>;
 
 // This seems like it could be removed eventually
 export type LancerItemType =
