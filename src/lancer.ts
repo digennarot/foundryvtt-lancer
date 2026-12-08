@@ -650,7 +650,7 @@ Hooks.on("renderChatMessageHTML", async (cm, el, data) => {
 
   // Undo for resources consumed by the action (Limited uses, Loading, Charged, self-heat, overcharge)
   if (cm.getFlag(game.system.id, "consumeUndo")) {
-    html.append(`<button type="button" class="lancer-button lancer-consume-undo"><i class="fas fa-undo"></i> Annulla consumo</button>`);
+    html.append(`<button type="button" class="lancer-button lancer-consume-undo"><i class="fas fa-undo"></i> ${game.i18n.localize("lancer.undoConsumption")}</button>`);
     html.find(".lancer-consume-undo").on("click", undoConsumption);
   }
 

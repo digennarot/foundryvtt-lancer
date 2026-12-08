@@ -511,16 +511,16 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
   /** Posts a chat prompt when this update took HP to 0 or Heat over the cap (Structure / Overheat). */
   private promptThresholdRolls(prev: PreUpdateHpHeat | undefined) {
     if (!prev || !(this.is_mech() || this.is_npc())) return;
-    const post = (kind: "structure" | "overheat", text: string, label: string) =>
+    // With structure automation on, triggerStrussFlow already starts the roll: a button would allow a second one
+    if (game.settings.get(game.system.id, LANCER.setting_automation).structure) return;
+    const post = (kind: "structure" | "overheat") =>
       ChatMessage.create({
-        content: `<div class="lancer-trigger-prompt"><p>${text}</p><button type="button" class="lancer-button lancer-trigger-flow" data-kind="${kind}" data-uuid="${this.uuid}">${label}</button></div>`,
+        content: `<div class="lancer-trigger-prompt"><p>${game.i18n.localize(`lancer.thresholdPrompt.${kind}-text`)}</p><button type="button" class="lancer-button lancer-trigger-flow" data-kind="${kind}" data-uuid="${this.uuid}">${game.i18n.localize(`lancer.thresholdPrompt.${kind}-button`)}</button></div>`,
         speaker: { actor: this.id },
       });
-    if (prev.hp > 0 && this.system.hp.value <= 0) {
-      void post("structure", "HP a 0: serve un tiro Structure.", "Tira Structure");
-    }
+    if (prev.hp > 0 && this.system.hp.value <= 0) void post("structure");
     if (this.system.heat.max > 0 && prev.heat <= prev.heatMax && this.system.heat.value > this.system.heat.max) {
-      void post("overheat", "Heat sopra il Heat Cap: serve un tiro Overheat.", "Tira Overheat");
+      void post("overheat");
     }
   }
 

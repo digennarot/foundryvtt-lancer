@@ -4,16 +4,19 @@ const CC_API_KEY = "fcFvjjrnQy2hypelJQi4X9dRI55r5KuI4bC07Maf";
 const CC_API_URI = "https://api.compcon.app";
 const CC_BUCKET_URI = "https://ds69h3g1zxwgy.cloudfront.net";
 
-export async function fetchV2PilotViaShareCode(sharecode: string): Promise<PackedPilotData> {
-  const shareCodeResponse = await fetch(`${CC_API_URI}/share?code=${sharecode}`, {
-    headers: {
-      "x-api-key": CC_API_KEY,
-    },
-  });
+/** fetch + JSON, failing loudly on an HTTP error instead of parsing an error page */
+async function fetchJson(url: string, init?: RequestInit): Promise<any> {
+  const res = await fetch(url, init);
+  if (!res.ok) throw new Error(`Comp/Con request failed (${res.status}): ${url}`);
+  return res.json();
+}
 
-  const shareObj = await shareCodeResponse.json();
-  const pilotResponse = await fetch(shareObj["presigned"]);
-  return await pilotResponse.json();
+export async function fetchV2PilotViaShareCode(sharecode: string): Promise<PackedPilotData> {
+  const shareObj = await fetchJson(`${CC_API_URI}/share?code=${encodeURIComponent(sharecode)}`, {
+    headers: { "x-api-key": CC_API_KEY },
+  });
+  if (!shareObj?.presigned) throw new Error(`Comp/Con share code ${sharecode} not found`);
+  return fetchJson(shareObj.presigned);
 }
 
 /**
@@ -21,16 +24,11 @@ export async function fetchV2PilotViaShareCode(sharecode: string): Promise<Packe
  * @param sharecodes
  */
 export async function fetchV3PilotViaShareCodes(sharecodes: string[]): Promise<PackedPilotData[]> {
-  const shareCodeResponse = await fetch(`${CC_API_URI}/v3/code?codes=${JSON.stringify(sharecodes)}&scope=items`, {
-    headers: {
-      "x-api-key": CC_API_KEY,
-    },
-  });
-
-  const sourceObjs: { uri: string }[] = await shareCodeResponse.json();
-  const sources = sourceObjs.map(o => o.uri);
-
-  return Promise.all(sources.map(source => fetch(`${CC_BUCKET_URI}/${source}`).then(res => res.json())));
+  const sourceObjs: { uri: string }[] = await fetchJson(
+    `${CC_API_URI}/v3/code?codes=${encodeURIComponent(JSON.stringify(sharecodes))}&scope=items`,
+    { headers: { "x-api-key": CC_API_KEY } }
+  );
+  return Promise.all(sourceObjs.map(o => fetchJson(`${CC_BUCKET_URI}/${o.uri}`)));
 }
 
 /**
@@ -38,5 +36,7 @@ export async function fetchV3PilotViaShareCodes(sharecodes: string[]): Promise<P
  * @param sharecode
  */
 export async function fetchV3PilotViaShareCode(sharecode: string): Promise<PackedPilotData> {
-  return (await fetchV3PilotViaShareCodes([sharecode]))[0];
+  const [pilot] = await fetchV3PilotViaShareCodes([sharecode]);
+  if (!pilot) throw new Error(`Comp/Con share code ${sharecode} not found`);
+  return pilot;
 }

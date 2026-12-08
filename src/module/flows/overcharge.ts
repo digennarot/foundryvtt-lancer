@@ -73,20 +73,15 @@ async function updateOverchargeActor(state: FlowState<LancerFlowState.Overcharge
   if (!state.data.result) throw new Error(`Overcharge hasn't been rolled yet!`);
   // Assume we can always increment overcharge here...
   const changes: Record<string, unknown> = { "system.overcharge": state.data.level };
+  // Undo removes what this overcharge added, so heat taken afterwards survives
+  const deltas: Record<string, number> = { "system.overcharge": state.actor.system.overcharge - state.data.level };
   // Only increase heat if we haven't disabled it
   if (game.settings.get(game.system.id, LANCER.setting_automation).overcharge_heat) {
     changes["system.heat.value"] = state.actor.system.heat.value + state.data.result.roll.total!;
+    deltas["system.heat.value"] = -state.data.result.roll.total!;
   }
-  // One update, so overcharge and heat change together; the card keeps the old values for undo
-  state.data.consume_undo = [
-    {
-      uuid: state.actor.uuid!,
-      changes: {
-        "system.overcharge": state.actor.system.overcharge,
-        "system.heat.value": state.actor.system.heat.value,
-      },
-    },
-  ];
+  // One update, so overcharge and heat change together
+  state.data.consume_undo = [{ uuid: state.actor.uuid!, deltas }];
   await state.actor.update(changes);
 }
 
