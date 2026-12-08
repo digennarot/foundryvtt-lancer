@@ -1,5 +1,3 @@
-// @ts-nocheck
-// shortcut: untyped against fvtt-types v14 (28 errors, mostly Compendium vs CompendiumCollection), type it when migrations change
 import { LancerActor } from "./actor/lancer-actor";
 import { importCP } from "./comp-builder";
 import { LANCER } from "./config";
@@ -8,6 +6,9 @@ import { generateStunnedEffect } from "./models/items/status";
 import { getBaseContentPack } from "./util/lcps";
 
 const { log_prefix: lp } = LANCER;
+
+/** A migration payload: `_id` is missing when migrating the document failed. */
+type UpdateData = { _id?: string | null; [key: string]: any };
 
 /**
  * This strips extraneous fields out of our documents so that only the
@@ -37,7 +38,7 @@ let toMigrate = 1;
 let migrated = 0;
 // Documents whose migration threw: any failure keeps the world unstamped so the next load retries
 let migrationFailures = 0;
-let migrationNotification: Notification | null = null;
+let migrationNotification: ReturnType<NonNullable<typeof ui.notifications>["info"]> | null = null;
 /**
  * Update the progress bar for the migration
  */
@@ -45,7 +46,7 @@ function migrationProgress(count: number) {
   migrated += count;
   // Since the count can be inaccurate, make sure it doesn't go above 100%
   const percent = Math.min(1, migrated / toMigrate);
-  migrationNotification.update({ pct: percent });
+  migrationNotification?.update({ pct: percent });
 }
 
 /**
@@ -98,6 +99,7 @@ export async function migrateWorld() {
   if (foundry.utils.isNewerVersion("0.0.0", game.settings.get(game.system.id, LANCER.setting_core_data))) {
     const coreData = await getBaseContentPack();
     try {
+      if (!coreData.cp) throw new Error("Core LCP data not found");
       await importCP(coreData.cp);
       await game.settings.set(game.system.id, LANCER.setting_core_data, coreData.availableVersion);
     } catch {
@@ -127,10 +129,10 @@ export async function migrateWorld() {
     if (pack.metadata.type === "Item") toMigrate += pack.index.size;
     else if (pack.metadata.type === "Actor") {
       await pack.getDocuments();
-      toMigrate += pack.contents.reduce((t2, actor) => (t2 += 1 + actor.items.size), 0);
+      toMigrate += (pack.contents as LancerActor[]).reduce((t2, actor) => t2 + 1 + actor.items.size, 0);
     } else if (pack.metadata.type === "Scene") {
       await pack.getDocuments();
-      toMigrate += pack.contents.reduce(reduceScene, 0);
+      toMigrate += (pack.contents as Scene.Implementation[]).reduce(reduceScene, 0);
     }
   }
   console.log(`${lp} Migrating approximately ${toMigrate} documents`);
@@ -179,7 +181,7 @@ export async function migrateWorld() {
  * Apply migration rules to all Entities within a single Compendium pack
  * @param pack
  */
-export async function migrateCompendium(pack: Compendium) {
+export async function migrateCompendium(pack: CompendiumCollection.Any) {
   // Determine prior locked status
   const wasLocked = pack.locked;
   await pack.configure({ locked: false });
@@ -241,7 +243,7 @@ export async function migrateCompendium(pack: Compendium) {
  * @param actor   The actor to update
  * @return The updateData to apply to the provided actor
  */
-export async function migrateActor(actor: LancerActor): Promise<object> {
+export async function migrateActor(actor: LancerActor): Promise<UpdateData> {
   try {
     // Scaffold our update data
     const updateData = {
@@ -268,9 +270,9 @@ export async function migrateActor(actor: LancerActor): Promise<object> {
  * @param item The item to create an update payload for
  * @return The updateData to apply to the provided item
  */
-export async function migrateItem(item: LancerItem): Promise<object> {
+export async function migrateItem(item: LancerItem): Promise<UpdateData> {
   try {
-    const updateData = {
+    const updateData: UpdateData = {
       _id: item.id,
       system: item.system.toObject(true), // To commit any datamodel migrations
     };
