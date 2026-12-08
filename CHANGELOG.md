@@ -1,3 +1,14 @@
+# 3.1.6 (2026-12-08)
+
+## Bug Fixes
+
+- With structure automation on, the Structure/Overheat chat prompt is no longer posted next to the automatic roll, so the roll can no longer be made twice.
+- "Undo consumption" now refunds only what the action spent: heat taken and uses spent afterwards are kept.
+- Migrating a world with a Scene compendium no longer fails and repeats on every load.
+- The destroyed, limited and recharge checks follow the limited/loading automation setting alone, like the Loading check.
+- The Structure/Overheat prompt and the Undo consumption button are now in English.
+- Comp/Con share code import shows a clear error when the code is not found.
+
 # 3.1.5 (2026-12-08)
 
 ## Automation
