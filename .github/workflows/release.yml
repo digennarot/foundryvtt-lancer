@@ -4,6 +4,16 @@ on:
   push:
     tags:
       - "v*"
+  # Rebuild an existing tag by hand, e.g. v3.1.7, without moving the tag
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build, e.g. v3.1.7"
+        required: true
+
+# Needed to create the release and upload its files
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -11,32 +21,32 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-
-      # Load the system.json manifest into memory
-      - name: Load system manifest
-        id: manifest
-        uses: zoexx/github-action-json-file-properties@release
         with:
-          file_path: "./src/system.json"
+          ref: ${{ inputs.tag || github.ref }}
 
-      # Set up variables for future use
+      # Work out the tag and version; values go through env, not into the script text
       - name: Set up variables
         id: vars
-        # Remove the 'v' from the tag for versioning
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+          TAG_REF: ${{ github.ref_name }}
         run: |
-          VERSION=${GITHUB_REF_NAME#v}
-          TAG_NAME=${GITHUB_REF_NAME}
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
-          echo "zip_name=lancer-$TAG_NAME.zip" >> $GITHUB_OUTPUT
+          TAG_NAME="${TAG_INPUT:-$TAG_REF}"
+          VERSION=$(jq -r .version src/system.json)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "zip_name=lancer-$TAG_NAME.zip" >> "$GITHUB_OUTPUT"
 
-      # Verify correct naming
+      # Verify the manifest version matches the tag
       - name: Verify correct naming
+        env:
+          VERSION: ${{ steps.vars.outputs.version }}
+          TAG_NAME: ${{ steps.vars.outputs.tag_name }}
         run: |
-          if [[ ! v${{ steps.manifest.outputs.version }} == ${{ steps.vars.outputs.tag_name }} ]]; then
+          if [ "$TAG_NAME" != "v$VERSION" ]; then
             echo "The system.json version does not match tag name."
-            echo "system.json: ${{ steps.manifest.outputs.version }}"
-            echo "tag name: ${{ steps.vars.outputs.tag_name }}"
+            echo "system.json: $VERSION"
+            echo "tag name: $TAG_NAME"
             echo "Please fix this and push the tag again."
             exit 1
           fi
@@ -57,9 +67,11 @@ jobs:
 
       # Package the built files
       - name: Package Files
+        env:
+          ZIP_NAME: ${{ steps.vars.outputs.zip_name }}
         run: |
           cd dist
-          zip -r "${{ steps.vars.outputs.zip_name }}" *
+          zip -r "$ZIP_NAME" *
 
       # Create a release for this specific version
       - name: Create Release with Files
@@ -77,5 +89,5 @@ jobs:
           tag: ${{ steps.vars.outputs.tag_name }}
           # TODO: can we automatically extract the changelog for this release?
           body: |
-            
+
             [Full changelog](https://github.com/digennarot/foundryvtt-lancer/blob/master/CHANGELOG.md)
