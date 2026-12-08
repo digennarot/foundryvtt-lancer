@@ -21,7 +21,7 @@ import { type PowerData, unpackPower } from "../models/bits/power";
 import type { SourceData } from "../source-template";
 import { get_pack_id, importDeployablesFor, insinuate, withIntegrated } from "../util/doc";
 import { fromLid } from "../helpers/from-lid";
-import { deleteStaleItems, type StaleItems, staleItemsOf } from "./stale-items";
+import { deleteStaleItems, replaceItems, type StaleItems, staleItemsOf } from "./stale-items";
 import { mountSlots } from "./mount-slots";
 import type {
   PackedPilotWrapper,
@@ -554,10 +554,8 @@ export async function importCCv3(pilot: LancerPILOT, importedData: PackedPilotWr
       }));
     }
 
-    // Clear only now, with all new data built: an error above must leave the old items in place
-    await clearItems(pilot);
-    // Create all pilot items in one call, then apply their Comp/Con state
-    await flushItems(pilotItems);
+    // Old items are deleted only after the new ones exist; a failed create leaves them in place
+    await replaceItems(pilot, () => flushItems(pilotItems));
     await pilot.updateEmbeddedDocuments("Item", pilotItemUpdates);
 
     // Update bond powers
@@ -787,10 +785,8 @@ export async function importCCv3(pilot: LancerPILOT, importedData: PackedPilotWr
         });
       }
 
-      // Clear only now, with all new data built: an error above must leave the old items in place
-      await clearItems(mech);
-      // Create all mech items in one call, then apply their Comp/Con state
-      await flushItems(mechItems);
+      // Old items are deleted only after the new ones exist; a failed create leaves them in place
+      await replaceItems(mech, () => flushItems(mechItems));
       await mech.updateEmbeddedDocuments("Item", mechItemUpdates);
 
       // Perform base mech update

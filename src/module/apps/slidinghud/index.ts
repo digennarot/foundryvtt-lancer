@@ -50,11 +50,6 @@ export async function openSlidingHud<T extends keyof HUDData>(key: T, data: HUDD
   });
 }
 
-export async function isHudOpen(key: keyof HUDData): Promise<boolean> {
-  let hud = await attach();
-  return hud.isOpen(key);
-}
-
 export async function fade(dir: "out" | "in" = "out") {
   let hud = await attach();
   hud.fade(dir);

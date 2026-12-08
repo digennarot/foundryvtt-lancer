@@ -216,22 +216,6 @@ export function fittingsForMount(mount: MountType): FittingSize[] {
   }
 }
 
-export function getFittingSize(raw: string): FittingSize {
-  switch (raw.toLowerCase()) {
-    case "auxiliary":
-      return FittingSize.Auxiliary;
-    default:
-    case "main":
-      return FittingSize.Main;
-    case "flex":
-      return FittingSize.Flex;
-    case "heavy":
-      return FittingSize.Heavy;
-    case "integrated":
-      return FittingSize.Integrated;
-  }
-}
-
 export enum WeaponSize {
   Aux = "Auxiliary",
   Main = "Main",
@@ -240,20 +224,6 @@ export enum WeaponSize {
 }
 
 export type WeaponSizeChecklist = { [key in WeaponSize]: boolean };
-
-export function getWeaponSize(raw: string): WeaponSize {
-  switch (raw.toLowerCase()) {
-    default:
-    case "main":
-      return WeaponSize.Main;
-    case "auxiliary":
-      return WeaponSize.Aux;
-    case "heavy":
-      return WeaponSize.Heavy;
-    case "superheavy":
-      return WeaponSize.Superheavy;
-  }
-}
 
 export enum WeaponType {
   Rifle = "Rifle",
@@ -383,8 +353,6 @@ export enum AttackType {
   Ranged = "Ranged",
   Tech = "Tech",
 }
-
-export type AttackTypeChecklist = { [key in AttackType]: boolean };
 
 export enum OtherEffectType {
   Overshield = "overshield",
@@ -545,11 +513,6 @@ export function makeWeaponTypeChecklist(types: WeaponType[]): WeaponTypeChecklis
   };
 }
 
-// Undo the above conversion
-export function flattenWeaponTypeChecklist(types: WeaponTypeChecklist): WeaponType[] {
-  return Object.keys(types).filter(t => types[t as keyof WeaponTypeChecklist]) as WeaponType[];
-}
-
 export function makeWeaponSizeChecklist(types: WeaponSize[]): WeaponSizeChecklist {
   let override = types.length == 0;
   return {
@@ -558,11 +521,6 @@ export function makeWeaponSizeChecklist(types: WeaponSize[]): WeaponSizeChecklis
     Main: override || types.includes(WeaponSize.Main),
     Superheavy: override || types.includes(WeaponSize.Superheavy),
   };
-}
-
-// Undo the above conversion
-export function flattenWeaponSizeChecklist(sizes: WeaponSizeChecklist): WeaponSize[] {
-  return Object.keys(sizes).filter(s => sizes[s as keyof WeaponSizeChecklist]) as WeaponSize[];
 }
 
 export function makeSystemTypeChecklist(types: SystemType[]): SystemTypeChecklist {
@@ -579,9 +537,4 @@ export function makeSystemTypeChecklist(types: SystemType[]): SystemTypeChecklis
     Integrated: override || types.includes(SystemType.Integrated),
     Mod: override || types.includes(SystemType.Mod),
   };
-}
-
-// Undo the above conversion
-export function flattenSystemTypeChecklist(types: SystemTypeChecklist): SystemType[] {
-  return Object.keys(types).filter(t => types[t as keyof SystemTypeChecklist]) as SystemType[];
 }

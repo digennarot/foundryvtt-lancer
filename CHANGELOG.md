@@ -1,3 +1,14 @@
+# 3.1.7 (2026-12-08)
+
+## Bug Fixes
+
+- A Comp/Con import that fails no longer deletes the pilot's or mech's items first: the old items stay in place.
+- Text fields on the sheets (callsign, background, stats and rename prompts) no longer run script when the text contains quotes.
+
+## Cleanup
+
+- Removed unused code.
+
 # 3.1.6 (2026-12-08)
 
 ## Bug Fixes

@@ -1,4 +1,5 @@
 import type { HelperOptions } from "handlebars";
+import { escapeAttr } from "./escape-attr";
 import { LancerItem } from "../item/lancer-item";
 // TODO: these two should move into some file in the helpers folder
 import { allMechPreview, pilotCounters } from "../actor/pilot-sheet";
@@ -123,7 +124,7 @@ export function registerHandlebarsHelpers() {
   // get-set, to resolve situations wherein we read and write to the same path via "value" and "name" element properties
   Handlebars.registerHelper("getset", function (path: string, options: HelperOptions) {
     let value = resolveHelperDotpath(options, path);
-    return ` name="${path}" value="${value}" `;
+    return ` name="${path}" value="${escapeAttr(value)}" `;
   });
 
   // get an index from an array

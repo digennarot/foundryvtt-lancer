@@ -9,12 +9,6 @@ interface FilledCategory {
   items: any[];
 }
 
-export interface InventoryDialogData {
-  content: string;
-  buttons: Record<string, Dialog.Button>;
-  categories: FilledCategory[];
-}
-
 /**
  * A helper Dialog subclass for editing an actors inventories
  * @extends {Dialog}

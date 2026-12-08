@@ -197,57 +197,6 @@ export class LancerNPCTour extends LancerTour {
 }
 
 /**
- * Tour of attack and check dialog
- * Here be $^&#@*&$^*&#
- */
-export class LancerSlidingHudTour extends LancerTour {
-  npc?: LancerActor;
-  protected async _preStep() {
-    await super._preStep();
-    if (!this.npc) {
-      const id = get_player_data()[0];
-      // In-memory only: v14 has no `temporary` create option, so Actor.create would save it to the world
-      this.npc = new LancerActor(
-        foundry.utils.expandObject({
-          ...id,
-          _id: "TOUR0HUDNPC00000",
-          type: EntryType.NPC,
-          items: [
-            {
-              _id: "TOUR0HUDWEAPON00",
-              name: "Test Weapon",
-              type: EntryType.NPC_FEATURE,
-              img: "systems/lancer/assets/icons/generic_item.svg",
-              system: {
-                type: "Weapon",
-                weapon_type: "Launcher",
-                damage: [
-                  { type: "Kinetic", val: 5 },
-                  { type: "Kinetic", val: 5 },
-                  { type: "Kinetic", val: 5 },
-                ],
-                range: [
-                  { type: "Range", val: 5 },
-                  { type: "Blast", val: 1 },
-                ],
-              },
-            },
-          ],
-        }) as Actor.CreateData
-      );
-    }
-    this.npc?.itemTypes[EntryType.NPC_FEATURE][0].beginWeaponAttackFlow();
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-
-  protected async _tearDown() {
-    // Dismiss the dialogue to avoid an error from trying to roll
-    document.querySelector<HTMLElement>("#hudzone #accdiff-hud .lancer-hud-buttons .cancel")?.click();
-    delete this.npc;
-  }
-}
-
-/**
  * Tour of combat tracker changes
  */
 export class LancerCombatTour extends LancerTour {

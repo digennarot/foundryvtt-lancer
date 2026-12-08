@@ -307,22 +307,6 @@ export function bonusesDisplay(bonuses_path: string, edit: boolean, options: Hel
     </div>
     `;
 }
-/** Expected arguments:
- * - bonus_path=<string path to the individual bonus item>,  ex: ="doc.system.actions.3"
- * - bonus=<bonus object to pre-populate with>
- */
-export function singleActionEditor(path: string, options: HelperOptions) {
-  // Make inputs for each important field
-  let id_input = std_text_input(`${path}.LID`, extendHelper(options, { label: "ID" }));
-  let name_input = std_text_input(`${path}.Name`, extendHelper(options, { label: "Name" }));
-
-  // Consolidate them into rows
-  return `<div class="card" style="align-content: flex-start">
-      ${id_input}
-      ${name_input}
-    </div>`;
-}
-
 export function bondPower(bond_path: string, power_index: number, options: HelperOptions): string {
   let bond = resolveHelperDotpath<LancerBOND>(options, bond_path);
   let power = bond?.system.powers[power_index];

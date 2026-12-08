@@ -30,7 +30,6 @@ import type {
   LancerTALENT,
   LancerWEAPON_MOD,
 } from "../item/lancer-item";
-import type { SystemTemplates } from "../system-template";
 import { fromLid, fromLidMany } from "../helpers/from-lid";
 import { lookupOwnedDeployables } from "./lid";
 import { maybeImportActor } from "./requests";
@@ -38,22 +37,6 @@ import { maybeImportActor } from "./requests";
 const PACK_SCOPE = "world";
 
 import CompendiumCollection = foundry.documents.collections.CompendiumCollection;
-
-// Sort items. Moves moverand to dest, either before or after depending on third arg
-export async function resort_item(moverand: LancerItem, dest: LancerItem, sort_before = true) {
-  // Make sure owner is the same
-  if (!dest.actor || !moverand.actor || dest.actor != moverand.actor) {
-    console.warn("Cannot sort items from two separate actors / unowned items");
-    return;
-  }
-
-  // Ok, now get siblings
-  let siblings = dest.collection?.contents ?? [];
-  siblings = siblings.filter(s => s.id != moverand.id);
-
-  // Now resort
-  return moverand.sortRelative({ target: dest, siblings, sortBefore: sort_before });
-}
 
 // Define a helper to check if a license includes the specified item. Checks by lid. Maybe change that in the future?
 // export function license_has(license: License, item: LiveEntryTypes<LancerItemType>) {
@@ -117,23 +100,6 @@ export function is_core_pack_name(name: string): boolean {
     }
   }
   return false;
-}
-
-// Lists all packs of specified type that aren't in the core pack. We cache this. Can clear cache by setting v to null
-const cached_alt_packs = {
-  Item: null as any,
-  Actor: null as any,
-};
-
-export function get_secondary_packs(doc_type: "Actor" | "Item"): any[] {
-  if (cached_alt_packs[doc_type] == null) {
-    // Get all packs of items
-    let candidates = game.packs.contents.filter(p => p.documentName == doc_type).map(p => p.collection) as string[];
-
-    // Remove all that are just a core pack, and store
-    cached_alt_packs[doc_type] = candidates.filter(name => !is_core_pack_name(name));
-  }
-  return cached_alt_packs[doc_type];
 }
 
 /**

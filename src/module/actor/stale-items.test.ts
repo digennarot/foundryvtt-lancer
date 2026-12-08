@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deleteStaleItems, staleItemsOf } from "./stale-items.ts";
+import { deleteStaleItems, replaceItems, staleItemsOf } from "./stale-items.ts";
 
 // A fake actor: an item map plus a log of delete calls
 const actor = (...ids: string[]) => {
@@ -34,4 +34,24 @@ test("an actor with no items is left alone", async () => {
   const empty = actor();
   await deleteStaleItems([staleItemsOf(empty)]);
   assert.deepEqual(empty.calls, []);
+});
+
+test("a failed create keeps the old items", async () => {
+  const pilot = actor("old1", "old2");
+  await assert.rejects(
+    replaceItems(pilot, async () => {
+      throw new Error("bad item");
+    })
+  );
+  assert.deepEqual([...pilot.items.keys()], ["old1", "old2"]);
+  assert.deepEqual(pilot.calls, []);
+});
+
+test("old items are deleted only after the new ones exist", async () => {
+  const pilot = actor("old1");
+  await replaceItems(pilot, async () => {
+    pilot.items.set("new1", {}); // created by the import
+    assert.deepEqual(pilot.calls, []); // nothing deleted yet
+  });
+  assert.deepEqual([...pilot.items.keys()], ["new1"]);
 });

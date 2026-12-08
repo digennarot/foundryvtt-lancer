@@ -1,13 +1,4 @@
-import {
-  type DamageType,
-  type DamageTypeChecklist,
-  makeWeaponSizeChecklist,
-  makeWeaponTypeChecklist,
-  type RangeTypeChecklist,
-  type WeaponSizeChecklist,
-  type WeaponTypeChecklist,
-} from "../../enums";
-import { BONUS } from "../../util/unpacking/defaults";
+import { type DamageType, makeWeaponSizeChecklist, makeWeaponTypeChecklist } from "../../enums";
 import type { PackedBonusData } from "../../util/unpacking/packed-types";
 import {
   DamageTypeChecklistField,
@@ -43,22 +34,6 @@ export class BonusField<
   constructor(options?: Options) {
     super(defineBonusFieldSchema(), options);
   }
-}
-
-// Just a more convenient constructor
-export function generateBonus(
-  lid: string,
-  val: string | number,
-  replace: boolean = false,
-  overwrite: boolean = false
-): BonusData {
-  return {
-    ...BONUS(),
-    lid,
-    val: "" + val,
-    replace,
-    overwrite,
-  };
 }
 
 // Converts an lcp bonus into our expected format

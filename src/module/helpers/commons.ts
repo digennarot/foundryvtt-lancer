@@ -2,6 +2,7 @@ import type { HelperOptions } from "handlebars";
 import { HTMLEditDialog } from "../apps/text-editor";
 import type { GenControlContext } from "../interfaces";
 import * as defaults from "../util/unpacking/defaults";
+import { escapeAttr } from "./escape-attr";
 
 import tippy from "tippy.js";
 import { ActivationType, MountType, WeaponSize, WeaponType } from "../enums";
@@ -43,51 +44,6 @@ export function checked(truthytest: any): string {
 // Simple helper to simplify mapping truthy values to "selected"
 export function selected(truthytest: any): string {
   return truthytest ? "selected" : "";
-}
-
-/** Insert an array item specified by a dot pathspec, in place
- * Inserted BEFORE that element. If specified index is beyond the length of the array, will simply be appended.
- * If "delete" specified, deletes (splices) instead. Value is unused
- * Has no effect if target is not an array.
- * @param target The object our path dives into
- * @param flat_path A dotpath to our target property
- * @param value The item we wish to insert into the array, if we are inserting
- * @param mode Whether we are inserting or deleting into the array
- */
-export function array_path_edit(target: any, flat_path: string, value: any, mode: "insert" | "delete") {
-  // Break it up
-  flat_path = formatDotpath(flat_path);
-  let split = flat_path.split(".");
-  let tail = split.splice(split.length - 1)[0];
-  let lead = split.join(".");
-
-  let index = parseInt(tail);
-  let array = resolveDotpath(target, lead);
-  if (Array.isArray(array) && !Number.isNaN(index)) {
-    // Bound our index
-    if (index > array.length) {
-      index = array.length;
-    }
-    if (index < 0) {
-      // For negative indexes, count back from end, python style.
-      // With the caveat that this also shifts behavior to insert AFTER. So, -1 to append to end, -2 to 1 before end, etc.
-      index = array.length + index + 1;
-
-      // If still negative, then we've gone backwards past start of list, and so we bound to zero
-      if (index < 0) {
-        index = 0;
-      }
-    }
-
-    // Different behavior depending on mode
-    if (mode == "delete") {
-      array.splice(index, 1);
-    } else if (mode == "insert") {
-      array.splice(index, 0, value);
-    }
-  } else {
-    console.error(`Unable to insert array item "${lead}[${tail}]": not an array (or not a valid index)`);
-  }
 }
 
 /**
@@ -153,16 +109,6 @@ export function array_path_edit_changes(
   } else {
     throw new Error(`Unable to insert array item "${lead}[${tail}]": not an array (or not a valid index)`);
   }
-}
-
-export function arrayify_object(in_obj: any) {
-  const out_arr = [];
-  for (const [key, value] of Object.entries(in_obj)) {
-    if (!isNaN(parseInt(key))) {
-      out_arr.push(value);
-    }
-  }
-  return out_arr;
 }
 
 /** Makes many icons in the same format with ease an icon */
@@ -716,7 +662,7 @@ function std_input(path: string, type: string, options: HelperOptions) {
   let data_type = type == "Password" || type == "Text" ? "String" : type;
   let placeholder = type == "Text" || type == "String" ? `placeholder="${defaultPlaceholder}"` : "";
 
-  let input = `<input class="grow ${input_classes}" name="${path}" value="${value}" type="${html_type}" data-dtype="${data_type}" ${placeholder}/>`;
+  let input = `<input class="grow ${input_classes}" name="${path}" value="${escapeAttr(value)}" type="${html_type}" data-dtype="${data_type}" ${placeholder}/>`;
 
   if (label) {
     return `
@@ -744,7 +690,7 @@ export function std_num_input(path: string, options: HelperOptions) {
 // Shows a [X] / Y display, where X is an editable value and Y is some total (e.x. max hp)
 export function std_x_of_y(x_path: string, x: number, y: number, add_classes: string = "") {
   return ` <div class="flexrow flex-center no-wrap ${add_classes}">
-              <input class="lancer-stat" type="number" name="${x_path}" value="${x}" data-dtype="Number" style="justify-content: left"/>
+              <input class="lancer-stat" type="number" name="${x_path}" value="${escapeAttr(x)}" data-dtype="Number" style="justify-content: left"/>
               <span>/</span>
               <span class="lancer-stat" style="justify-content: left"> ${y}</span>
             </div>`;
@@ -893,13 +839,6 @@ export function saveCancelButtons() {
             Cancel
         </button>
     </div>`;
-}
-
-// Reads the specified form to a JSON object, including unchecked inputs
-// Wraps the build in foundry method
-export function read_form(form_element: HTMLFormElement): Record<string, string | number | boolean> {
-  let form_data = new FormDataExtended(form_element);
-  return form_data.object as Record<string, string | number | boolean>;
 }
 
 /** Clip paths kill native foundry context menus. Mix our own!
