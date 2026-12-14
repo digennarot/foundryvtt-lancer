@@ -217,16 +217,24 @@ export async function undoConsumption(event: JQuery.ClickEvent) {
     ui.notifications?.error("You cannot undo consumption from a message you cannot edit");
     return;
   }
+  // Entries this user may not restore stay on the message, so an owner can still refund them later
+  const remaining: ConsumeUndo[] = [];
   for (const entry of undo) {
     const doc = (await fromUuid(entry.uuid)) as {
       isOwner: boolean;
       update(c: Record<string, unknown>): Promise<unknown>;
     } | null;
-    if (!doc?.isOwner) {
+    if (!doc) continue; // deleted since: nothing left to restore
+    if (!doc.isOwner) {
       ui.notifications?.error("You cannot undo consumption on a document you do not own");
+      remaining.push(entry);
       continue;
     }
     await doc.update(undoUpdate(entry, path => foundry.utils.getProperty(doc, path)));
+  }
+  if (remaining.length) {
+    await message.setFlag(game.system.id, "consumeUndo", remaining); // re-renders the message with a fresh button
+    return;
   }
   button.remove();
   await message.unsetFlag(game.system.id, "consumeUndo");

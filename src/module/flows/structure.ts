@@ -219,7 +219,8 @@ export async function rollStructureTable(state: FlowState<LancerFlowState.Primar
 
   // If the result indicates the mech should be destroyed, set the remaining structure to 0.
   // Also subtract the hp which was added in the preStructureRollChecks step.
-  if (structureDestroys(result, remStruct)) {
+  // With no Structure left, noStructureRemaining takes the HP back: doing it here too would subtract it twice
+  if (remStruct > 0 && structureDestroys(result, remStruct)) {
     await actor.update({
       "system.hp.value": actor.system.hp.value - actor.system.hp.max,
       "system.structure.value": 0,
@@ -324,10 +325,13 @@ export async function checkStructureMultipleOnes(
     }
     state.data.title = game.i18n.localize(state.data.title);
     state.data.desc = game.i18n.localize(state.data.desc);
-    await actor.update({
-      "system.hp.value": actor.system.hp.value - actor.system.hp.max,
-      "system.structure.value": 0,
-    });
+    // Structure already at 0 means rollStructureTable destroyed the mech and took the HP back
+    if (actor.system.structure.value > 0) {
+      await actor.update({
+        "system.hp.value": actor.system.hp.value - actor.system.hp.max,
+        "system.structure.value": 0,
+      });
+    }
   }
 
   return true;

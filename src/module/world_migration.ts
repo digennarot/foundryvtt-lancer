@@ -186,7 +186,10 @@ export async function migrateCompendium(pack: CompendiumCollection.Any) {
   const wasLocked = pack.locked;
   await pack.configure({ locked: false });
 
-  if (pack.locked) return ui.notifications.error(`Could not migrate ${pack.collection}: unable to unlock`);
+  if (pack.locked) {
+    migrationFailures++; // keeps the world unstamped, so the next load tries this pack again
+    return ui.notifications.error(`Could not migrate ${pack.collection}: unable to unlock`);
+  }
 
   await pack.migrate({ notify: false });
 

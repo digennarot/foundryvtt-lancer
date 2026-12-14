@@ -123,6 +123,7 @@ export class Flow<StateData> {
     if (keyIndex == -1) {
       // If the key doesn't exist, add the new step at the end.
       this.steps.push(newKey);
+      return;
     }
     this.steps.splice(keyIndex, 0, newKey);
   }
@@ -137,6 +138,7 @@ export class Flow<StateData> {
     if (keyIndex == -1) {
       // If the key doesn't exist, add the new step at the end.
       this.steps.push(newKey);
+      return;
     }
     this.steps.splice(keyIndex + 1, 0, newKey);
   }
@@ -147,6 +149,7 @@ export class Flow<StateData> {
    */
   static removeStep(key: string) {
     const keyIndex = this.steps.indexOf(key);
+    if (keyIndex == -1) return; // splice(-1, 1) would delete the last step
     this.steps.splice(keyIndex, 1);
   }
 
@@ -185,31 +188,5 @@ export class Flow<StateData> {
     }
     callFlowHook(`lancer.postFlow.${this.constructor.name}`, this, true);
     return true;
-  }
-
-  /**
-   * Generate a JSON string representing this Flow instance.
-   * This is a generic implementation, some Flows will reimplement as needed.
-   * @returns JSON string representing this Flow instance.
-   */
-  // TODO: is this used for anything?
-  serialize(): string {
-    return JSON.stringify({
-      name: this.state.name,
-      uuid: this.state.item ? this.state.item.uuid : this.state.actor.uuid,
-      data: this.state.data,
-    });
-  }
-
-  /**
-   * Consume a serialized Flow state JSON to create a hydrated Flow instance
-   * This is a generic implementation, some Flows will reimplement as needed.
-   * @param json Serialized JSON string of the flow.
-   * @returns A new Flow constructed from the JSON data.
-   */
-  // TODO: is this used for anything?
-  static deserialize(json: string): Flow<any> {
-    const hydrated = JSON.parse(json);
-    return new Flow(hydrated.uuid, hydrated.data);
   }
 }

@@ -21,6 +21,7 @@ import { type PowerData, unpackPower } from "../models/bits/power";
 import type { SourceData } from "../source-template";
 import { get_pack_id, importDeployablesFor, insinuate, withIntegrated } from "../util/doc";
 import { fromLid } from "../helpers/from-lid";
+import { escapeAttr } from "../helpers/escape-attr";
 import { deleteStaleItems, replaceItems, type StaleItems, staleItemsOf } from "./stale-items";
 import { mountSlots } from "./mount-slots";
 import type {
@@ -159,7 +160,7 @@ async function updateMech(
     name: data.name,
     folder: pilot.folder?.id || null,
     img: replaceDefaultResource(mech.img, data.portrait, frameToPath(frame?.name ?? data.frameData.name)),
-    ownershipLevel,
+    ownership: ownershipLevel,
     prototypeToken: {
       name: pilot.system.callsign || data.name,
       disposition: CONST.TOKEN_DISPOSITIONS.FRIENDLY,
@@ -221,6 +222,11 @@ function pilotAndMechs(pilot: LancerPILOT): LancerActor[] {
   return [pilot, ...(game.actors?.filter((a: LancerActor) => a.is_mech() && a.system.pilot?.value == pilot) ?? [])];
 }
 
+/** A mech with this Comp/Con id that is this pilot's or nobody's: another pilot's copy (same pregen) is left alone */
+function isMechFor(m: LancerActor, pilot: LancerPILOT, lid: string): boolean {
+  return m.is_mech() && m.system.lid == lid && (!m.system.pilot?.value || m.system.pilot.value == pilot);
+}
+
 /** Delete all items of an actor. Also used on a mech found by LID that is not linked to this pilot. */
 async function clearItems(actor: LancerActor) {
   if (actor.items.size) await actor.deleteEmbeddedDocuments("Item", Array.from(actor.items.keys()));
@@ -266,7 +272,7 @@ function hasCreatePermissions() {
 async function promptLoadoutSelection(loadouts: string[]) {
   let contentChoices = "";
   loadouts.map((l, i) => {
-    contentChoices += `<label><input type="radio" name="choice" value=${i} ${i == 0 ? "checked" : ""}>${l}</label>`;
+    contentChoices += `<label><input type="radio" name="choice" value=${i} ${i == 0 ? "checked" : ""}>${escapeAttr(l)}</label>`;
   });
 
   // @ts-ignore Please stop yelling at me :sob:
@@ -645,9 +651,7 @@ export async function importCCv3(pilot: LancerPILOT, importedData: PackedPilotWr
 
     for (const importedMech of data.mechs) {
       // Find the existing mech, or create one as necessary
-      let mech = game.actors!.find((m: LancerActor) => m.is_mech() && m.system.lid == importedMech.id) as
-        | LancerMECH
-        | undefined;
+      let mech = game.actors!.find((m: LancerActor) => isMechFor(m, pilot, importedMech.id)) as LancerMECH | undefined;
       if (!mech) mech = await createNewMech(importedMech);
       if (!mech) continue; // createNewMech already warned
       if (!mech.canUserModify(game.user!, "update")) {
@@ -1063,9 +1067,7 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData) {
     let activeMechUuid: string | null = null;
     for (const cloudMech of data.mechs) {
       // Find the existing mech, or create one as necessary
-      let mech = game.actors!.find((m: LancerActor) => m.is_mech() && m.system.lid == cloudMech.id) as
-        | LancerMECH
-        | undefined;
+      let mech = game.actors!.find((m: LancerActor) => isMechFor(m, pilot, cloudMech.id)) as LancerMECH | undefined;
       if (!mech) {
         if (!game.user?.can("ACTOR_CREATE")) {
           ui.notifications!.warn(
@@ -1177,7 +1179,7 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData) {
         name: cloudMech.name,
         folder: unitFolder ? unitFolder.id : null,
         img: replaceDefaultResource(mech.img, cloudMech.portrait, frame ? frameToPath(frame.name) : null),
-        permission,
+        ownership: permission,
         prototypeToken: {
           name: pilot.system.callsign || cloudMech.name,
           disposition: CONST.TOKEN_DISPOSITIONS.FRIENDLY,
@@ -1301,11 +1303,11 @@ export async function importCCv2(pilot: LancerPILOT, data: PackedPilotData) {
       let content = "";
       if (missingActors.length) {
         content += `<div><span>The following Actors could not be created or updated:</span>
-        <ul>${missingActors.map(i => `<li>${i.name} - ${i.lid}</li>`).join("")}</ul></div>`;
+        <ul>${missingActors.map(i => `<li>${escapeAttr(i.name)} - ${escapeAttr(i.lid)}</li>`).join("")}</ul></div>`;
       }
       if (missingItems.length) {
         content += `<div><span>The following Items were not found in the compendium and could not be imported:</span>
-        <ul>${missingItems.map(i => `<li>${i.actor} - ${i.lid}</li>`).join("")}</ul>
+        <ul>${missingItems.map(i => `<li>${escapeAttr(i.actor)} - ${escapeAttr(i.lid)}</li>`).join("")}</ul>
         <span>Import all necessary LCPs first using the <b>Lancer Compendium Manager</b>.</span></div>`;
       }
       new foundry.applications.api.DialogV2({

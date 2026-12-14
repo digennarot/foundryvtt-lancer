@@ -172,29 +172,9 @@ export function generateMultiLcpSummary(manifest: IContentPackManifest, cps: ICo
   );
 }
 
-// Get the version from the npm package
-function getPackageVersion(manifest: IContentPackManifest) {
-  return manifest.version;
-}
-
-// Get the title from the LCP manifest
-function getTitle(manifest: IContentPackManifest) {
-  return manifest.name;
-}
-
-// Get the author from the LCP manifest
-function getAuthor(manifest: IContentPackManifest) {
-  return manifest.author;
-}
-
 // Find the installed version in the LCP index
 function getInstalledVersion(manifest: IContentPackManifest, lcpIndex: LCPIndex) {
   return lcpIndex.index?.find(m => m.name === manifest.name)?.version || "--";
-}
-
-// Get the URL from the LCP manifest
-function getUrl(manifest: IContentPackManifest) {
-  return manifest.website || "";
 }
 
 async function readZipJSON<T>(zip: JSZip, filename: string): Promise<T | null> {
@@ -467,11 +447,11 @@ export async function getOfficialData(lcpIndex?: LCPIndex): Promise<LCPData[]> {
 
         const lcpData: LCPData = {
           id: content.id,
-          title: getTitle(content.manifest),
-          author: getAuthor(content.manifest),
-          availableVersion: getPackageVersion(content.manifest),
+          title: content.manifest.name,
+          author: content.manifest.author,
+          availableVersion: content.manifest.version,
           currentVersion: lcpIndex ? getInstalledVersion(content.manifest, lcpIndex) : "--",
-          url: getUrl(content.manifest),
+          url: content.manifest.website || "",
           cp: convertNpmDataToContentPack(content.cpData, content.id, content.manifest),
         };
         return lcpData;

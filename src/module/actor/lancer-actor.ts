@@ -31,6 +31,7 @@ import { StabilizeFlow } from "../flows/stabilize";
 import { rollEvalSync, tokenScrollText, type TokenScrollTextOptions } from "../util/misc";
 import { BurnFlow } from "../flows/burn";
 import { createChatMessageStep } from "../flows/_render";
+import { escapeAttr } from "../helpers/escape-attr";
 import { DamageRollFlow } from "../flows/damage";
 import { ScanFlow } from "../flows/scan";
 import type { LancerToken } from "../token";
@@ -174,7 +175,7 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
     const allDamageString = damageStrings.length ? damageStrings.join(", ") : "0";
     const totalDamageString = totalTypes > 1 ? ` (${overshieldUsed + totalDamage} total) ` : "";
     const chatContent = `<div class="flexrow">
-      <span>${this.token ? this.token.name : this.name} took ${allDamageString} ${totalDamageString}damage!</span>
+      <span>${escapeAttr(this.token ? this.token.name : this.name)} took ${allDamageString} ${totalDamageString}damage!</span>
       <a
         class="lancer-button lancer-damage-undo"
         style="display: flex; flex-grow: 0; justify-content: center; align-items: center;"
@@ -734,7 +735,8 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
    * @returns         The newFrame if any updates were performed
    */
   async swapFrameImage(newFrame: LancerFRAME | LancerNPC_CLASS): Promise<void> {
-    if (!game.users.activeGM?.isSelf || !(this.is_mech() || this.is_npc())) return;
+    // Callers run only for the user who made the change, so no GM gate: a second GM or an owner must work too
+    if (!(this.is_mech() || this.is_npc())) return;
 
     // Rebake support - remove trailing " [K]"
     let new_frame_path = frameToPath(newFrame?.name.replace(/ \[K\]$/, ""));
@@ -789,8 +791,7 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
    * @param newClass The new class which is being added
    */
   async _swapNpcClass(oldClass: LancerNPC_CLASS | null, newClass: LancerNPC_CLASS | LancerNPC_TEMPLATE): Promise<void> {
-    if (!game.users.activeGM?.isSelf || !this.is_npc() || (!newClass.is_npc_class() && !newClass.is_npc_template()))
-      return;
+    if (!this.is_npc() || (!newClass.is_npc_class() && !newClass.is_npc_template())) return;
     // Flag to know if we need to reset stats
     let needsRefresh = false;
 
@@ -801,11 +802,9 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
         ...oldClass.system.base_features,
         ...oldClass.system.optional_features,
       ]);
-      if (classFeatures.length) {
-        // Delete the old class and its features
-        await this._safeDeleteDescendant("Item", [oldClass, ...classFeatures]);
-        needsRefresh = true;
-      }
+      // Delete the old class and its features; the class goes even when none of its features are left
+      await this._safeDeleteDescendant("Item", [oldClass, ...classFeatures]);
+      needsRefresh = true;
     }
 
     // And add all new features
@@ -835,27 +834,18 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
   // Checks that the provided document is not null, and is a lancer actor
   static async fromUuid(x: string | LancerActor, messagePrefix?: string): Promise<LancerActor> {
     if (x instanceof LancerActor) return x;
-
-    let actor = (await fromUuid(x)) as LancerActor | TokenDocument.Implementation;
-    if (!actor) {
-      let message = `${messagePrefix ? messagePrefix + " | " : ""}Actor ${x} not found.`;
-      ui.notifications?.error(message);
-      throw new Error(message);
-    }
-    if (actor instanceof TokenDocument.implementation) actor = actor.actor!;
-    if (!(actor instanceof LancerActor)) {
-      let message = `${messagePrefix ? messagePrefix + " | " : ""}Document ${x} not an actor.`;
-      ui.notifications?.error(message);
-      throw new Error(message);
-    }
-    return actor;
+    return this.checkedActor(await fromUuid(x), x, messagePrefix);
   }
 
   // Checks that the provided document is not null, and is a lancer actor
   static fromUuidSync(x: string | LancerActor, messagePrefix?: string): LancerActor {
     if (x instanceof LancerActor) return x;
+    return this.checkedActor(fromUuidSync(x), x, messagePrefix);
+  }
 
-    let actor = fromUuidSync(x) as LancerActor | TokenDocument.Implementation;
+  /** Shared check of fromUuid/fromUuidSync: resolves a token to its actor, notifies and throws on anything else */
+  private static checkedActor(doc: unknown, x: string, messagePrefix?: string): LancerActor {
+    let actor = doc as LancerActor | TokenDocument.Implementation | null;
     if (!actor) {
       let message = `${messagePrefix ? messagePrefix + " | " : ""}Actor ${x} not found.`;
       ui.notifications?.error(message);
@@ -1084,8 +1074,6 @@ export class LancerActor<SubType extends Actor.SubType = Actor.SubType> extends 
     if (totalIncrease) {
       await this.update({
         [`system.bond_state.xp.value`]: this.system.bond_state.xp.value + totalIncrease,
-      });
-      await this.update({
         "system.bond_state.xp_checklist": {
           major_ideals: [false, false, false],
           minor_ideal: false,

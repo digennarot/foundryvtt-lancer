@@ -1,4 +1,5 @@
 import { LancerActor } from "../actor/lancer-actor";
+import { escapeAttr } from "../helpers/escape-attr";
 
 /**
  *
@@ -16,7 +17,7 @@ export async function maybeImportActor(compendiumActor: LancerActor, owner: Lanc
       data-import-id="${compendiumActor.uuid}"
       data-target-id="${owner.uuid}"
     >
-      IMPORT ${compendiumActor.name} FOR ${owner.name}?
+      IMPORT ${escapeAttr(compendiumActor.name)} FOR ${escapeAttr(owner.name)}?
     </button>`;
 
   ChatMessage.create({
