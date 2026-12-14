@@ -174,6 +174,7 @@ export function onHotbarDrop(_bar: any, data: any, slot: number) {
           break;
       }
       command = `${getActor}actor.beginStatFlow("${data.args?.statPath}");`;
+      break;
     case DroppableFlowType.ATTACK:
       if (!(actorOrItem instanceof LancerItem)) {
         ui.notifications!.error("Attack flow drop on hotbar was not from an item");
@@ -263,7 +264,7 @@ export function onHotbarDrop(_bar: any, data: any, slot: number) {
         ui.notifications!.error("Bond power flow drop on hotbar was not from a bond power item");
         throw new Error("Bond power flow drop on hotbar was not from a bond power item");
       }
-      if (!data.args?.powerIndex) {
+      if (data.args?.powerIndex == null) {
         ui.notifications!.error("Bond power flow drop on hotbar was missing a power index");
         throw new Error("Bond power flow drop on hotbar was missing a power index");
       }

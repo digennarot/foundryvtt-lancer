@@ -593,11 +593,11 @@ Hooks.on("renderChatMessageHTML", async (cm, el, data) => {
               break;
             case "agi":
             case "agility":
-              actor.beginStatFlow("system.agility");
+              actor.beginStatFlow("system.agi");
               break;
             case "sys":
             case "systems":
-              actor.beginStatFlow("system.systems");
+              actor.beginStatFlow("system.sys");
               break;
             case "eng":
             case "engineering":
@@ -726,7 +726,6 @@ function setupSheets() {
       EntryType.MECH_SYSTEM,
       EntryType.MECH_WEAPON,
       EntryType.WEAPON_MOD,
-      EntryType.NPC_FEATURE,
       EntryType.ORGANIZATION,
     ],
     makeDefault: true,
