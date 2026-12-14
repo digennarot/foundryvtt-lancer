@@ -1,3 +1,14 @@
+# 3.1.8 (2026-12-14)
+
+## Bug Fixes
+
+- Pending audit fixes for actor import, flows, LCP and structure handling.
+
+## Build
+
+- Fonts switched to woff2.
+- Release workflow: explicit permissions, version read with jq, manual trigger by tag.
+
 # 3.1.7 (2026-12-08)
 
 ## Bug Fixes
